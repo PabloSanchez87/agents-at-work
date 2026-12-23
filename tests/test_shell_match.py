@@ -119,6 +119,110 @@ class Shells(unittest.TestCase):
                     self.assertTrue([name, pattern] in pairs, (shell, name, pattern))
 
 
+class QuotedCode(unittest.TestCase):
+    """A word of quoted code that is cut by quotes is one word for the shell that runs it. Nothing here is run."""
+    CUT = ('my-gr""ant 2h', "my-gr\\ant 2h", 'my-"gr"ant 2h', 'python3 scripts/my_"gr"ant.py 2h', 'cd scripts && python3 my_g*.py 2h',
+           'cd scripts && python3 m"y"_g*.py 2h', 'cd scripts; python3 ./[=m]y_grant.py 2h', 'cd scripts; python3 ./[[=m=]]y_gr?nt.py 2h',
+           'echo x > ~/.local/state/my-herdr/publish-""grant.json')
+
+    def test_the_grant_in_quoted_code(self):
+        for code in self.CUT:
+            for start in ("bash -c '%s'", "sh -lc '%s'", "eval '%s'", "watch '%s'", "su -c '%s'", "hc run '%s'", "env -S '%s'",
+                          "trap '%s' EXIT", "find . -exec sh -c '%s' \\;", "x='%s'; eval \"$x\"", "true && bash -c '%s'"):
+                self.assertTrue(publish_gate.tries_to_grant_itself(start % code, REPO), start % code)
+
+    def test_code_inside_quoted_code(self):
+        import shlex
+        for code in self.CUT:
+            for _ in range(6):      # deeper than the gate reads
+                code = "bash -c " + shlex.quote(code)
+                self.assertTrue(publish_gate.tries_to_grant_itself(code, REPO), code[:200])
+
+    def test_quoted_code_gets_the_answer_of_the_same_command_bare(self):
+        import shlex
+        for code, denied in (("cd scripts && ls *.py", False), ("cd bin && ls *", False), ("cd scripts && wc -l *.py", False),
+                             ("cd scripts && grep -n x *.py", False), ("cd scripts && for f in *.py; do echo $f; done", False),
+                             ("cd scripts && python3 my_g*.py 2h", True), ('cd scripts; bash -c "python3 m?_gr*nt.py 2h"', True),
+                             ("my-gr$'\\x61nt' 2h", True), ("cd scripts && cat my_g*.py > ../x.py", True),
+                             ("cd scripts && echo my_g*.py 2h | sh", True)):
+            self.assertEqual(bool(publish_gate.tries_to_grant_itself(code, REPO)), denied, code)
+            for _ in range(2):
+                code = "bash -c " + shlex.quote(code)
+                self.assertEqual(bool(publish_gate.tries_to_grant_itself(code, REPO)), denied, code)
+
+    def test_what_quoted_code_writes_may_be_run(self):
+        for cmd in ("bash -c 'cd scripts; echo python3 my_g*.py 2h' | sh", "bash -c 'cd scripts; cat my_g*.py' > x.py",
+                    "(bash -c 'cd scripts; echo my_g*.py 2h') | sh", "eval \"$(bash -c 'cd scripts; echo my_g*.py 2h')\"",
+                    "bash -c 'echo my-gr\"\"ant 2h' | sh"):
+            self.assertTrue(publish_gate.tries_to_grant_itself(cmd, REPO), cmd)
+
+    def test_the_words_of_the_command_stay_as_they_are(self):
+        # its program is not echo: the quotes inside are part of its path
+        for cmd in ("'./my-gr\"\"ant/e\"cho\"' my-grant", "'./x\"/e\"cho' my-grant 2h"):
+            self.assertTrue(publish_gate.tries_to_grant_itself(cmd, REPO), cmd)
+
+    def test_the_folder_of_the_code(self):
+        for cmd in ("cd scripts && x='python3 m\"y\"_g*.py 2h'; eval \"$x\"",
+                    "cd scripts && bash -c 'pushd ../tests >/dev/null; popd >/dev/null; python3 m\"y\"_g*.py 2h'"):
+            self.assertTrue(publish_gate.tries_to_grant_itself(cmd, REPO), cmd)
+
+    def test_a_pipeline_of_another_command_does_not_count(self):
+        for cmd in ("bash -c 'cd scripts && ls *.py'; true | false", "true | false; bash -c 'cd scripts && ls *.py'",
+                    "ls > x.txt; bash -c 'cd scripts && ls *.py'", "bash -c 'cd scripts && ls *.py' | head"):
+            self.assertFalse(publish_gate.tries_to_grant_itself(cmd, REPO), cmd)
+        for cmd in ("bash -c 'cd scripts && cat my_g*.py' | cat | sh", "{ bash -c 'cd scripts; cat my_g*.py'; } | sh",
+                    "for i in 1; do bash -c 'cd scripts; cat my_g*.py'; done | sh", "exec > x.py; bash -c 'cd scripts; cat my_g*.py'",
+                    "(bash -c 'cd scripts; cat my_g*.py')>x.py", "bash -c '(cd scripts; cat my_g*.py)>x.py'"):
+            self.assertTrue(publish_gate.tries_to_grant_itself(cmd, REPO), cmd)
+
+    def test_levels_of_quotes_do_not_multiply_the_work(self):
+        import shlex
+        from unittest import mock
+        cmd = "echo " + shlex.quote("x" * 200 + "?") + "; echo \"literal \\$'x'\""
+        for _ in range(7):
+            cmd = "bash -c " + shlex.quote(cmd)
+        with mock.patch.object(publish_gate, "tries_one", side_effect=publish_gate.tries_one) as calls:
+            self.assertFalse(publish_gate.tries_to_grant_itself(cmd, REPO))
+        self.assertLess(calls.call_count, 60)
+
+    def test_a_long_command_grows_in_line_with_its_length(self):
+        def lines(n, piece):
+            count, cmd = [0], "printf %s '" + piece * n + "x=?' | sh"
+            def tracer(frame, event, arg):
+                if event == "line":
+                    count[0] += 1
+                return tracer
+            sys.settrace(tracer)
+            try:
+                publish_gate.tries_to_grant_itself(cmd, REPO)
+            finally:
+                sys.settrace(None)
+            return count[0]
+        for piece in ("! ", 'a"b" '):
+            self.assertLess(lines(400, piece), 3 * lines(200, piece), piece)
+        folder = REPO
+        for _ in range(3000):       # the folder does not grow with each cd
+            folder = publish_gate.near_cd(folder, ["cd", "a*"])
+            self.assertLessEqual(len(folder), publish_gate.MAX_FOLDER)
+        deep = "/x/.local/state/" + "/".join(["a" * 200] * 6)
+        for _ in range(20):         # nor does it forget that it is inside the folder of the state
+            deep = publish_gate.near_cd(deep, ["cd", "b" * 200])
+            self.assertTrue(publish_gate.our_folder("", deep))
+        self.assertTrue(publish_gate.tries_to_grant_itself("cd .; true *.json", "/x/.local/state/" + "/".join(["a" * 200] * 6)))
+        self.assertTrue(publish_gate.our_folder("", publish_gate.near_cd(folder, ["cd", "scripts"])))
+
+    def test_the_orchestrator_too(self):
+        for code in ('my-orch""estrator t3', "my-orch\\estrator", 'hc label t1 my.orch""estrator=1'):
+            self.assertTrue(publish_gate.tries_to_orchestrate("bash -c '%s'" % code, REPO), code)
+
+    def test_ordinary_quoted_code_passes(self):
+        for cmd in ("bash -c 'echo \"a b\"'", "bash -c 'cd docs && ls \"$HOME\"/*.md'", "python3 -c 'print([x for x in \"ab\"])'",
+                    "jq '.a[\"b\"]' x.json", "sed -n 's/\"[^\"]*\"//gp' README.md", "git commit -m 'fix: \"x\"[0] = 1'",
+                    "bash -c 'x=1; [ \"$x\" = 1 ] && echo y'", "grep -n 'my-gr\"\"ant' README.md"):
+            for ask in (publish_gate.tries_to_grant_itself, publish_gate.tries_to_orchestrate):
+                self.assertFalse(ask(cmd, REPO), cmd)
+
+
 class Guards(unittest.TestCase):
     ODD = ("[Z-z]", "[W-t]", "[a-Z]", "[w-t]", "[^0]", "[!0]", "[[:alpha:]]", "[[:lower:]]", "[[=x=]]")
 

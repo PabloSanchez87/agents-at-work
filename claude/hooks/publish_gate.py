@@ -176,7 +176,22 @@ def _ansi_c(m):
 
 def plain_quotes(cmd):
     """`$'…'` and `$"…"` as the plain strings they are to the shell (`git push origin $'main'`)."""
+    if isinstance(cmd, Decoded):
+        return cmd
     return re.sub(r'\$(?=")', "", ANSI_C.sub(_ansi_c, cmd))
+
+
+class Decoded(str):
+    """A command whose $'…' are decoded already (plain_quotes leaves it as it is)."""
+
+
+QUOTE_AT = re.compile(r"""'[^']*'|\$'((?:[^'\\]|\\.)*)'|"(?:[^"\\]|\\.)*"|\\.|\$(?=")""", re.S)
+
+
+def decoded(cmd):
+    """cmd with each $'…' decoded only where the shell does it: not inside other quotes, where `'a$'"'"'b'` holds one
+    for the shell that reads that text later."""
+    return Decoded(QUOTE_AT.sub(lambda m: _ansi_c(m) if m.group(1) is not None else "" if m.group() == "$" else m.group(), cmd))
 
 
 def lexer_text(cmd):
@@ -1147,8 +1162,10 @@ def plain_brackets(word):
 
 
 def all_readings(cmd):
-    """readings(), and those with a quoted sign inside a bracket: they can only add a hit."""
-    return list(dict.fromkeys(readings(cmd) + readings(quoted_brackets(cmd))))
+    """readings(), those with a quoted sign inside a bracket, and those with $'…' read by its place: they can only add
+    a hit."""
+    found = list(dict.fromkeys(readings(cmd) + readings(quoted_brackets(cmd))))
+    return found + [decoded(x) for x in found if "$'" in x]
 
 
 def without_carets(cmd):
@@ -1784,12 +1801,117 @@ def resolve_wildcard(t, cwd, g=None):
     return os.path.join(folder, hits[0]) if hits else t
 
 
-def resolve_words(t, folder, g=None):
+class NamesIt(str):
+    """A word that names a guarded command in the code it holds. The word itself stays as it is: what its program is,
+    and whether it only reads, is decided on the words of the command."""
+
+
+def spelled(text, g):
+    """Does the text spell one of the guard's names or state files?"""
+    return isinstance(text, NamesIt) or bool(g.names.search(text)) or any(e in text.lower() for e in g.states)
+
+
+MAX_FOLDER = 1024
+
+
+def near_cd(folder, w):
+    """cd_into for the search of guarded names, where the end of the folder decides: many cd do not make it grow."""
+    folder = cd_into(folder, w)
+    if len(folder) < MAX_FOLDER:
+        return folder
+    folder = os.path.normpath(folder).replace("\\", "/")
+    return folder if len(folder) < MAX_FOLDER else ("/.local/state/" if "/.local/state" in folder else "") + folder[-MAX_FOLDER:]
+
+
+MAX_QUOTED = 12   # quotes inside quotes: each level at least doubles the escapes, so no real command gets there
+
+
+def joined_words(t, folder, g, wild, depth=0):
+    """The words of a token that is code for another shell, with their pieces joined as that shell joins them
+    (`bash -c 'a""b'` runs ab), if one of them then spells a guarded name; else None. In code inside it too. wild: also
+    one that a wildcard may give, in the folder of the code's own cd."""
+    plain = bare(t)
+    if not (spelled(plain, g) or "$'" in t or wild and any(c in plain for c in "*?[")):
+        return None
+    inner = words(decoded(t)) if depth <= MAX_QUOTED else None
+    if inner is None:       # too deep, or a quote that does not close: the lines before it run
+        return plain if spelled(plain, g) and (depth > MAX_QUOTED or "\n" in t) else None
+    out = []
+    for w, _ in segments_with_separator(inner):
+        for x in w:
+            one = resolve_wildcard(x, folder, g) if wild else x
+            out.append(one if spelled(one, g) or x == t else joined_words(x, folder, g, wild, depth + 1) or one)
+        i = wrappers_end(w)
+        while i < len(w) and w[i] in KEYWORDS + ("builtin",):
+            i = wrappers_end(w, i + 1)
+        if wild and i < len(w) and base(w[i]) == "cd":
+            folder = near_cd(folder, w[i:])
+    text = " ".join(out)
+    return text if spelled(text, g) else None
+
+
+MAX_READ = 8 * 256 * 1024   # characters of quoted code read again for one command; past it, it counts as a hit
+_quoted = {}                # what was read of the command at hand
+
+
+def quoted_code(t, folder, g, loose=False, depth=0):
+    """The token, marked, if it is code for another shell that names a guarded command, else None. A name cut by
+    quotes counts as one written whole. A wildcard gets the answer that the same command has outside the
+    quotes (`cd scripts && ls *.py` only reads), unless its output goes to something that may run it (loose)."""
+    if not re.search(r"[\s'\"\\]", t):
+        return None
+    # a name cut by quotes was looked for at every level from the first one
+    found = joined_words(t, folder, g, loose or depth > MAX_QUOTED) if loose or depth in (0, MAX_QUOTED + 1) else None
+    if not found and depth <= MAX_QUOTED and any(c in t for c in "*?["):
+        key = (t, folder, g.label, depth)
+        if key not in _quoted:
+            _quoted[key] = False
+            _quoted["read"] = _quoted.get("read", 0) + len(t)
+            # only the exact reading of $'…': the rough one of plain_quotes too would double the work at each level
+            texts = dict.fromkeys(decoded(x) for r in readings(t) for x in (r, quoted_brackets(r)))
+            _quoted[key] = _quoted["read"] > MAX_READ or any(tries_one(c, folder, g, depth + 1) for c in texts)
+        found = _quoted[key]
+    return NamesIt(t) if found else None
+
+
+def may_run_output(cmd, toks):
+    """For each segment, may something run what it writes? (a pipe to what is not a reader, a file, a substitution)
+    In a command with a group, a loop or an exec, what one part does counts for all."""
+    segs = [(strip_wrappers(w), sep) for w, sep in segments_with_separator(toks)]
+    if re.search(r"`|\$\(|[<>]\(", one_line(cmd)) \
+            or any(is_sign(t) and ">" in t and t not in REDIRECTIONS for t in toks):    # `(a)>x`, `>>|`: signs together
+        return [True] * len(segs)
+    out, start = [], 0
+    for i, (w, sep) in enumerate(segs):
+        if "|" not in sep.replace("||", "") or i == len(segs) - 1:      # the pipeline ends here
+            for k in range(start, i + 1):
+                out.append(dangerous_redirection(segs[k][0]))
+            run = False
+            for k in range(i, start - 1, -1):
+                out[k] = out[k] or run
+                run = run or out[k] or not is_reader(segs[k][0])
+            start = i + 1
+    grouped = any(t and set(t) <= SEPARATORS and set(t) & set("()") for t in toks) \
+        or any(w and (w[0] in KEYWORDS + ("for", "case", "select", "function", "coproc")) for w, _ in segs) \
+        or "exec" in toks
+    if grouped and (any(out) or any("|" in t.replace("||", "") for t in toks if t and set(t) <= SEPARATORS)):
+        return [any(out) or not all(is_reader(w) for w, _ in segs if w)] * len(segs)
+    return out
+
+
+def resolve_words(t, folder, g=None, loose=False, depth=0):
     """resolve_wildcard on each word inside the token too: a code string (`bash -c 'python3 scripts/my_g*.py 2h'`)
     is one token whose words the inner shell expands."""
     whole = resolve_wildcard(t, folder, g)
-    if whole != t or not re.search(r"[\s'\"`;&|()<>=]", t):
+    if whole != t:
         return whole
+    split = split_words(t, folder, g)
+    return split if spelled(split, g or GRANT) else quoted_code(t, folder, g or GRANT, loose, depth) or split
+
+
+def split_words(t, folder, g):
+    if not re.search(r"[\s'\"`;&|()<>=]", t):
+        return t
     return "".join(resolve_wildcard(x, folder, g) if x else x for x in re.split(r"([\s'\"`;&|()<>=]+)", t))
 
 
@@ -1857,7 +1979,7 @@ def operators(toks):
     return [x for t in toks for x in (OPERATOR.findall(t) if t and set(t) <= set(";&|()<>") else [t])]
 
 
-def in_folders(toks, cwd, g):
+def in_folders(toks, cwd, g, loose=False, depth=0):
     """toks with the wildcards of each word resolved in the folder its segment runs in (it follows `cd`)."""
     out, cur, folder = [], [], cwd
     for t in toks + [";"]:
@@ -1867,7 +1989,7 @@ def in_folders(toks, cwd, g):
                 folder = cd_into(folder, w)
                 out += cur
             else:
-                out += [resolve_words(x, folder, g) for x in cur]
+                out += [resolve_words(x, folder, g, loose, depth) for x in cur]
             out.append(t)
             cur = []
         else:
@@ -2024,11 +2146,13 @@ def loop_only_reads(segs, w):
 def tries_to_grant_itself(cmd, cwd=None):
     """What hit (a short text for the deny message) if a Bash command may run the grant command, copy it or write
     its state file; None otherwise."""
+    _quoted.clear()
     return next(filter(None, (tries_one(c, cwd) for c in all_readings(cmd))), None)
 
 
 def tries_to_orchestrate(cmd, cwd=None):
     """What hit if a Bash command may run my-orchestrator (other than --show), copy it or write its label; else None."""
+    _quoted.clear()
     return next(filter(None, (tries_one(c, cwd, ORCHESTRATOR) for c in all_readings(cmd))), None)
 
 
@@ -2086,7 +2210,7 @@ def said(build):
         return SHORT_DENY
 
 
-def tries_one(cmd, cwd=None, g=GRANT):
+def tries_one(cmd, cwd=None, g=GRANT, depth=0):
     """What hit if a Bash command may run the grant command (under any of its names), make a copy of it under
     another name or write its state file; None if not. Allows `status` (also `my-grant status | head`), reads and
     texts that quote it (grep, cat, echo, git log, a fric note…), `for` loops that only read, `git add/rm/commit`
@@ -2094,7 +2218,7 @@ def tries_one(cmd, cwd=None, g=GRANT):
     Works on already split words (quotes are not lost) and resolves wildcards only in our folders."""
     def named(text):   # the canonical guarded name a text spells: deny reasons echo no token of the command
         try:
-            return g.label if g.names.search(text) else f"the state of {g.label} ({', '.join(g.states)})"
+            return g.label if g.names.search(text) or not any(e in text.lower() for e in g.states) else f"the state of {g.label} ({', '.join(g.states)})"
         except Exception:
             return g.label
 
@@ -2113,35 +2237,37 @@ def tries_one(cmd, cwd=None, g=GRANT):
                 return said(lambda: f"the command names {named(x)} and cannot be split into words (unclosed quotes)")
         return None
     text = " ".join(toks)   # only for the quick filter; the analysis keeps working on the words
-    if not (g.names.search(text) or any(e in text.lower() for e in g.states) or any(c in text for c in "*?[")):
+    if not (spelled(text, g) or spelled(bare(text), g) or "$'" in text or any(c in text for c in "*?[")):
         return None
     # effective cwd of each segment (follows `cd`), for wildcards and git mv
-    segs, folder, piped = [], cwd, False
-    for w, sep in segments_with_separator(toks):
+    segs, folder, piped, loose, folders = [], cwd, False, may_run_output(cmd, toks), []
+    for (w, sep), out in zip(segments_with_separator(toks), loose):
+        folders.append(folder)
         w = strip_wrappers(w)
         into_pipe, piped = piped, "|" in sep.replace("||", "")
         if w and base(w[0]) == "cd":
-            folder = cd_into(folder, w)
+            folder = near_cd(folder, w)
             # a cd that names one (`cd x > publish-grant.json`) or is a pipeline stage is read like any command
             if not (into_pipe or piped or any(g.names.search(t) or any(e in t.lower() for e in g.states) for t in w)):
                 continue
-        segs.append(([resolve_words(t, folder, g) for t in w], sep, folder, w))
+        segs.append(([resolve_words(t, folder, g, out, depth) for t in w], sep, folder, w))
 
     # f=my-grant; "$f" 2h or LESSOPEN='|my-grant 2h %s' less x — strip_wrappers drops the leading assignments,
     # so one whose value names it is denied here.
-    for w, _ in segments_with_separator(toks):
+    for (w, _), folder in zip(segments_with_separator(toks), folders):
         # ${f:=my-grant}, ${f=my-grant}, ${x:-my-grant}: an expansion that may assign or yield the name
         for t in w:
-            if "${" in t and (g.names.search(t) or any(e in t.lower() for e in g.states)):
+            if "${" in t and (spelled(t, g) or quoted_code(t, folder, g, any(loose), depth)):
                 return said(lambda: f"an expansion (${{…}}) may yield {named(t)}")
         for t in w:
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", t):
                 break
-            if g.names.search(t) or any(e in t.lower() for e in g.states):
+            value = t.split("=", 1)[1]      # apart: `x='cd a && b'` holds a cd
+            if spelled(t, g) or quoted_code(value, folder, g, any(loose), depth):
                 return said(lambda: f"an assignment carries {named(t)} into a variable")
 
     def names_command(w):
-        return any(g.names.search(t) for t in w)
+        return any(isinstance(t, NamesIt) or g.names.search(t) for t in w)
 
     def names_state(w):
         return any(e in t.lower() for t in w for e in g.states)
@@ -2189,9 +2315,8 @@ def tries_one(cmd, cwd=None, g=GRANT):
     # inside a subshell is followed past its `)`, and the rest of the gate still reads a quoted sign as a sign.
     hidden = hidden or (words(cmd, hide_quoted=True) if any("(" in t for t in toks) else None)
     if hidden:
-        ops = in_folders(operators(hidden), cwd, g)
-        hits = list(itertools.accumulate((bool(g.names.search(t)) or any(e in t.lower() for e in g.states)
-                                          for t in ops), initial=0))
+        ops = in_folders(operators(hidden), cwd, g, True, depth)
+        hits = list(itertools.accumulate((spelled(t, g) for t in ops), initial=0))
         for start, end, stop in subshell_outputs(ops):
             if hits[stop] > hits[start]:
                 return said(lambda: f"a subshell names "
