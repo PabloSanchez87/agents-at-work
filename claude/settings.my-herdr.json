@@ -1,0 +1,218 @@
+{
+  "_comment": "Claude Code rules and hooks of my-herdr. scripts/link.sh merges them into ~/.claude/settings.json (adds what is missing and removes what is listed in \"remove\"; nothing else of the user's; {{REPO}} = path of this repo on each machine). deny = an agent never does it; PowerShell is off because no hook reads that tool: use Bash; old names in deny are kept on purpose (an un-migrated fric or drafts folder may still exist on some machine). Merges and pushes to main/master are decided by the hook publish_gate.py (asks, unless the user granted it with `! my-grant 2h`; a force push always asks). Running things on another linked machine (hc exec/run --on, ssh to it...) is decided by the hook remote_gate.py (asks, unless the user granted it with the same `! my-grant 2h`); it also always asks, grant or not, before an hc send/keys types a `!` or slash command into another agent's prompt. A command that would move HEAD (git switch/checkout of a branch, rebase <upstream> <branch>, bisect, stash branch, gh pr checkout) of a checkout another live agent of this machine works in is decided by the hook shared_checkout.py (asks the user and suggests a worktree; allows when hc does not answer). Inside herdr, a hidden subagent (Agent tool) in a main session asks first, suggesting spawn-child: hook visible_agents.py. peer_links.py writes the peer-link labels on the session's own terminal: after a Bash command with `hc send` (PostToolUse), on a prompt that starts with an <hc from> tag (UserPromptSubmit) and as a cut on every link after /clear (SessionStart, source clear); it never blocks. After an hc send whose result says started:false it adds a context line telling the agent to check and resend. On UserPromptSubmit and SessionStart it also adds one context line (and a notice to the user) when the session is in the group of an orchestrator the user marked with `! my-orchestrator`; an agent cannot run my-orchestrator nor set its label (publish_gate.py). The three guards secrets_guard.py, publish_gate.py and remote_gate.py block the call when they cannot run: onFailure covers a crash and the timeout (Claude Code 2.1.295 or later), and the text after || says the way out and ends with 2, which blocks in any version; shared_checkout.py lets through what it doubts, on purpose. Every deny or ask of these PreToolUse hooks, and every auto mode denial (PermissionDenied hook permission_denied.py), appends one row to a local decision log outside the repo (claude/hooks/decision_log.py: date, terminal, hook, fixed rule id, decision; never the command). Which module installs each hook, and the deny rules: scripts/modules.tsv. \"retired\": the deny rules that a version of ours had and this one does not: installing neither adds them nor takes them out; my-unlink --force takes out the ones that the record says we put. A rule that leaves \"deny\" goes there (a test looks at the git history). Any other top-level key would be a plain Claude Code setting, added only if missing; there is none: those are each person's.",
+  "permissions": {
+    "deny": [
+      "PowerShell",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.env)",
+      "Read(**/*.env.*)",
+      "Read(**/.secrets*)",
+      "Read(**/*.secret)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/*.kdbx)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.config/herdr-app/archivos-drafts/**)",
+      "Read(~/.config/herdr-app/my-files-drafts/**)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Edit(**/*.env)",
+      "Bash(cat *.env*)",
+      "Bash(cat **/.env*)",
+      "Read(**/.envrc)",
+      "Read(**/.netrc)",
+      "Read(**/.git-credentials)",
+      "Read(**/.npmrc)",
+      "Read(**/.pypirc)",
+      "Read(**/*.tfvars)",
+      "Read(**/*.tfstate)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.kube/**)",
+      "Read(~/.gnupg/**)",
+      "Bash(gh auth token*)",
+      "Bash(git credential*)",
+      "Bash(fric --push*)",
+      "Bash(fric --review*)",
+      "Bash(gh gist*)",
+      "Bash(gh repo create*)",
+      "Bash(gh repo delete*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/herdr_context.py\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/peer_links.py\"",
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/peer_links.py\"",
+            "timeout": 40
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/secrets_guard.py\" || { echo \"my-herdr: a guard could not start, so this call is blocked. An agent cannot fix it, a person can: see docs/guard-limits.md in the my-herdr repo.\" >&2; exit 2; }",
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/zsh_words.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/shared_checkout.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/publish_gate.py\" || { echo \"my-herdr: a guard could not start, so this call is blocked. An agent cannot fix it, a person can: see docs/guard-limits.md in the my-herdr repo.\" >&2; exit 2; }",
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/remote_gate.py\" || { echo \"my-herdr: a guard could not start, so this call is blocked. An agent cannot fix it, a person can: see docs/guard-limits.md in the my-herdr repo.\" >&2; exit 2; }",
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/visible_agents.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/permission_denied.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/check_mod.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/hooks/peer_links.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"{{REPO}}/claude/statusline.py\" end",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "python3 -I \"{{REPO}}/claude/statusline.py\""
+  },
+  "remove": {
+    "ask": [
+      "Bash(gh pr merge*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push * master)",
+      "Bash(git push * master *)",
+      "Bash(git push *:main*)",
+      "Bash(git push *:master*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)"
+    ],
+    "hooks": [
+      "fric_auto.py"
+    ]
+  },
+  "retired": {
+    "deny": [
+      "Bash(fric --subir*)",
+      "Bash(fric --revisar*)"
+    ]
+  }
+}

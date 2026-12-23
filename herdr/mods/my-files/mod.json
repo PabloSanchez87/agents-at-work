@@ -1,0 +1,17 @@
+{
+  "place": "none",
+  "title": "Files",
+  "focusable": true,
+  "overlay": {
+    "kind": "window",
+    "width": 780,
+    "height": 620
+  },
+  "palette": [
+    {
+      "title": "Files: Go to folder…",
+      "command": "my-files.goto-folder",
+      "words": "carpeta raiz root open folder ir directorio go directory files"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Before writing, changing, reviewing or speeding up tests in any repo, and before committing or opening a PR in a repo that has tests, use the `my-tests` skill and follow it (the repo's own tests/README.md wins for its commands and helpers).

@@ -1,0 +1,292 @@
+{
+  "_about": "The my-commands picker's list (ctrl-shift-h). One entry per command scripts/link.sh installs; module: as in scripts/modules.tsv (not listed where it is off); posix_only: not installed by scripts/link.ps1; user_only: only the user runs it; a form's shell_only: never pasted into an agent (needs a terminal or is interactive). A form ending in a space waits for an argument. tests/test_my_commands.py keeps it equal to the installers.",
+  "commands": [
+    {
+      "name": "fric", "module": "core",
+      "about": "Log a friction (or something that works well) about this environment; it is kept to improve it later.",
+      "forms": [
+        {
+          "cmd": "fric -t annoying ",
+          "about": "something got in the way: type the note in quotes"
+        },
+        {
+          "cmd": "fric -t missing ",
+          "about": "something is missing"
+        },
+        {
+          "cmd": "fric -t good ",
+          "about": "something works well"
+        },
+        {
+          "cmd": "fric --review",
+          "about": "private machine: show unpushed notes and ask before pushing",
+          "shell_only": true
+        },
+        {
+          "cmd": "fric --push",
+          "about": "private machine: push the notes without asking",
+          "shell_only": true
+        }
+      ]
+    },
+    {
+      "name": "my-grant", "module": "guards",
+      "about": "Let agents merge PRs, push to main and run things on other machines without asking, for a while.",
+      "user_only": true,
+      "forms": [
+        {
+          "cmd": "my-grant 2h",
+          "about": "grant for 2 hours (30m, 1h30m… at most 12h)"
+        },
+        {
+          "cmd": "my-grant 6h",
+          "about": "grant for 6 hours"
+        },
+        {
+          "cmd": "my-grant status",
+          "about": "is there a grant, until when, what it let through"
+        },
+        {
+          "cmd": "my-grant revoke",
+          "about": "withdraw it now"
+        }
+      ]
+    },
+    {
+      "name": "my-orchestrator", "module": "machines",
+      "about": "Mark a Claude Code session as the orchestrator of the sessions linked to it.",
+      "user_only": true,
+      "forms": [
+        {
+          "cmd": "my-orchestrator",
+          "about": "mark the session it is typed in"
+        },
+        {
+          "cmd": "my-orchestrator --clear",
+          "about": "remove the mark from this session"
+        },
+        {
+          "cmd": "my-orchestrator --show",
+          "about": "which sessions are orchestrators"
+        }
+      ]
+    },
+    {
+      "name": "my-issue", "module": "parallel",
+      "about": "One GitHub issue = a branch, a worktree and a herdr space with its agent.",
+      "forms": [
+        {
+          "cmd": "my-issue ",
+          "about": "start the agent of an issue: type its number"
+        },
+        {
+          "cmd": "my-issue --status",
+          "about": "one line per issue in progress"
+        },
+        {
+          "cmd": "my-issue --close --merged",
+          "about": "clean up the issues whose PR was merged"
+        }
+      ]
+    },
+    {
+      "name": "spawn-child", "module": "parallel",
+      "about": "Start a child agent with a brief, visible in herdr.",
+      "forms": [
+        {
+          "cmd": "spawn-child --clean",
+          "about": "remove the finished children of the terminal it runs in"
+        }
+      ]
+    },
+    {
+      "name": "my-name", "module": "core",
+      "about": "The name of a herdr session.",
+      "forms": [
+        {
+          "cmd": "my-name --list",
+          "about": "every live agent session with its label"
+        },
+        {
+          "cmd": "my-name --show",
+          "about": "this session's label"
+        },
+        {
+          "cmd": "my-name ",
+          "about": "name this session: type the name"
+        }
+      ]
+    },
+    {
+      "name": "my-queue", "module": "parallel",
+      "about": "Queue tasks for an agent: each one is sent when it ends its turn.",
+      "forms": [
+        {
+          "cmd": "my-queue ",
+          "about": "type the terminal, then the task in quotes (no task: list the queue)"
+        }
+      ]
+    },
+    {
+      "name": "my-retro", "module": "feedback",
+      "about": "Retro of the environment: what the frictions and the agent log say.",
+      "forms": [
+        {
+          "cmd": "my-retro",
+          "about": "report of what is new since the last retro"
+        },
+        {
+          "cmd": "my-retro --all",
+          "about": "report of everything"
+        }
+      ]
+    },
+    {
+      "name": "my-web", "module": "machines",
+      "about": "See on one computer, at the same localhost address, the web page the other one serves.",
+      "forms": [
+        {
+          "cmd": "my-web status",
+          "about": "what this computer shares and until when"
+        },
+        {
+          "cmd": "my-web open 5173",
+          "about": "a separate Chrome that shows the other computer's page (ports 3000, 4321, 5173, 8000, 8080)"
+        },
+        {
+          "cmd": "my-web share 5173",
+          "about": "let the other computer see this one's page, for 8 hours"
+        },
+        {
+          "cmd": "my-web close",
+          "about": "stop sharing"
+        }
+      ]
+    },
+    {
+      "name": "my-env", "module": "guards",
+      "about": "Work with .env files without ever showing a value.",
+      "forms": [
+        {
+          "cmd": "my-env names",
+          "about": "the variables of .env and whether they have a value"
+        },
+        {
+          "cmd": "my-env add ",
+          "about": "add an empty variable: type its name"
+        }
+      ]
+    },
+    {
+      "name": "my-version", "module": "versions",
+      "about": "Review a new herdr version and adapt the repo to it.",
+      "forms": [
+        {
+          "cmd": "my-version --pending",
+          "about": "before installing: what the new version brings"
+        },
+        {
+          "cmd": "my-version",
+          "about": "after installing: changelog, reference and checks"
+        },
+        {
+          "cmd": "my-version --status",
+          "about": "one line per installed or available change"
+        }
+      ]
+    },
+    {
+      "name": "my-claude", "module": "accounts",
+      "about": "Run Claude Code with one account's profile (interactive: in a plain shell).",
+      "forms": [
+        {
+          "cmd": "my-claude {second}",
+          "about": "the second profile",
+          "shell_only": true
+        },
+        {
+          "cmd": "my-claude {main}",
+          "about": "the default profile",
+          "shell_only": true
+        }
+      ]
+    },
+    {
+      "name": "herdr-window", "module": "core",
+      "about": "Talk to the open herdr window from a terminal.",
+      "forms": [
+        {
+          "cmd": "herdr-window status",
+          "about": "layout, focus and errors of the window"
+        },
+        {
+          "cmd": "herdr-window which",
+          "about": "which window it would use"
+        },
+        {
+          "cmd": "herdr-window do ",
+          "about": "run a window command: type it (e.g. my-tabs.files)"
+        }
+      ]
+    },
+    {
+      "name": "my-try", "module": "core",
+      "about": "A test window for the mods of a git worktree.",
+      "posix_only": true,
+      "forms": [
+        {
+          "cmd": "my-try open",
+          "about": "open the test window of the current worktree"
+        },
+        {
+          "cmd": "my-try status",
+          "about": "one line per test window"
+        },
+        {
+          "cmd": "my-try close",
+          "about": "close it and remove its app folder"
+        }
+      ]
+    },
+    {
+      "name": "my-unlink", "module": "core",
+      "about": "Undo what scripts/link.sh, or scripts/link.ps1 on native Windows, installed from this checkout.",
+      "forms": [
+        {
+          "cmd": "my-unlink --help",
+          "about": "what it removes; run the bare command yourself, in a plain shell with no agents working"
+        }
+      ]
+    },
+    {
+      "name": "my-update", "module": "core",
+      "about": "Take this installation to a released version of my-herdr, and back.",
+      "forms": [
+        {
+          "cmd": "my-update --check",
+          "about": "the version in place, the last one and its notes"
+        },
+        {
+          "cmd": "my-update",
+          "about": "go to the last version: it shows what changes and asks first",
+          "shell_only": true
+        },
+        {
+          "cmd": "my-update --back",
+          "about": "the version before the last update, if nothing changed since",
+          "shell_only": true
+        }
+      ]
+    },
+    {
+      "name": "my-herdr-render", "module": "core",
+      "about": "The viewer's engine (used by the Files and viewer mods).",
+      "forms": [
+        {
+          "cmd": "my-herdr-render open ",
+          "about": "open a URL or a POSIX/WSL path in the usual browser: type it"
+        }
+      ]
+    }
+  ]
+}

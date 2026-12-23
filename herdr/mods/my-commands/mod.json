@@ -1,0 +1,10 @@
+{
+  "place": "none",
+  "title": "Commands",
+  "overlay": {
+    "kind": "dialog",
+    "width": 600,
+    "height": 460
+  },
+  "_palette": "The palette entry lives in my-tabs/mod.json: the palette only shows mods that are in the layout."
+}

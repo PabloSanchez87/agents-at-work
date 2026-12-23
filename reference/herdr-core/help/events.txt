@@ -1,0 +1,11 @@
+Follow fact changes as they happen (one JSON line each when piped)
+
+Usage: hc events [OPTIONS]
+
+Options:
+      --json                       JSON output even in a terminal
+      --terminal <TERMINAL>        Only this terminal
+      --children-of <CHILDREN_OF>  Only children of this terminal
+      --label <K=V>                Only terminals carrying all of these labels (repeatable)
+      --doc <NAME>                 Documents by name (repeatable); a name ending in `*` is a prefix. Naming narrows, so documents alone hear only them — name a terminal for both
+  -h, --help                       Print help

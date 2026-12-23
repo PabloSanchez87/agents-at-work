@@ -1,0 +1,39 @@
+name: Something does not work
+description: A command, a panel, a guard or an installer does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets, tokens or private paths. For a security problem, see SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: The commands, in order, and what they printed.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - WSL on Windows
+        - Native Windows
+        - Linux without WSL
+        - Another one
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: What `herdr-app --version`, `hc --version`, `claude --version` and `my-update --check` print.
+    validations:
+      required: true

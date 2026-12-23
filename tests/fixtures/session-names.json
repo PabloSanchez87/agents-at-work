@@ -1,0 +1,9 @@
+[
+  {"why": "user name wins", "t": {"address": "t1", "name": "impl-x", "title": "Fix it", "labels": {"my.name": "Conexión BD", "my.name-owner": "user"}}, "name": "Conexión BD"},
+  {"why": "agent name", "t": {"address": "t2", "name": null, "title": "Fix it", "labels": {"my.name": "conexion"}}, "name": "conexion"},
+  {"why": "hc name", "t": {"address": "t3", "name": "reviewer", "title": "x", "labels": {}}, "name": "reviewer"},
+  {"why": "title, status glyph cleaned", "t": {"address": "t4", "name": null, "title": "✳ session-ordenador", "labels": {}}, "name": "session-ordenador"},
+  {"why": "markdown heading cleaned", "t": {"address": "t5", "name": null, "title": "## Plan", "labels": {}}, "name": "Plan"},
+  {"why": "nothing: the address", "t": {"address": "laptop/t37", "name": null, "title": "", "labels": {}}, "name": "laptop/t37"},
+  {"why": "blank label ignored", "t": {"address": "t6", "name": null, "title": "", "labels": {"my.name": "  "}}, "name": "t6"}
+]

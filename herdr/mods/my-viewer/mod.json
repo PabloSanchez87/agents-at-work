@@ -1,0 +1,14 @@
+{
+  "place": "none",
+  "title": "Viewer",
+  "link_handlers": [
+    {
+      "kind": "file",
+      "pattern": "(?i)\\.(pdf|docx?|odt|rtf|pptx?|odp|xlsx?|ods|html?|png|jpe?g|gif|webp|bmp|svg|md|markdown|mdx|js|mjs|cjs|ts|tsx|jsx|py|rs|go|java|kt|c|h|cpp|hpp|cs|rb|php|lua|swift|sh|bash|zsh|ps1|json|jsonc|yaml|yml|css|scss|sql|xml|csv|txt|log|ini|conf|cfg|toml)$"
+    },
+    {
+      "kind": "url",
+      "pattern": "^https?://"
+    }
+  ]
+}

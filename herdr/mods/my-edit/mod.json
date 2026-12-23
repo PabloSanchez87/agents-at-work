@@ -1,0 +1,26 @@
+{
+  "place": "none",
+  "title": "Edit here",
+  "link_handlers": [
+    {
+      "kind": "file",
+      "pattern": "(^|[/\\\\])\\.[A-Za-z0-9_.-]+$"
+    },
+    {
+      "kind": "file",
+      "pattern": "(?i)\\.env(\\.[A-Za-z0-9_-]+)*$"
+    },
+    {
+      "kind": "file",
+      "pattern": "(?i)(^|[/\\\\])[^/\\\\]*secrets?(\\.[A-Za-z0-9_-]+)*$"
+    },
+    {
+      "kind": "file",
+      "pattern": "(?i)\\.(pem|key|p12|pfx|jks|keystore|kdbx)$"
+    },
+    {
+      "kind": "file",
+      "pattern": "(^|[/\\\\])id_(rsa|dsa|ecdsa|ed25519)$"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Repo used from Linux, WSL and Windows: always LF line endings,
+# so scripts and mods do not break when cloned on Windows.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+# Both machines prepend entries at the top: keep both sides instead of a conflict.
+docs/decisiones.md merge=union
+# Feedback is append-only (fric, my-retro): a resolution of another machine's friction lands in that
+# machine's folder, so both PCs may append to the same file. Keep both sides' lines.
+feedback/*/*.md merge=union
+feedback/*/*.csv merge=union
+*.png binary
+*.jpg binary

@@ -1,0 +1,31 @@
+// Base config of the tsc step of scripts/check.sh: type-checks our own mods (my-*) as JavaScript.
+// check.sh extends it once per mod with `include: [<mod>/**/*.js]`.
+// Typings come from reference/herdr-app/ (the truth about the API), never from the copies
+// herdr-app writes into each mod (gpui-kit.d.ts, jsconfig.json): those are gitignored, missing in a
+// fresh clone or worktree, and only refreshed when herdr-app touches the mod.
+// Options as in gpui-shell's jsconfig.json (ES2022, lib ES2022 only, strict without
+// strictNullChecks), plus:
+// - noImplicitAny off: the mods are plain JS without JSDoc; every untyped parameter would be an error.
+// - useUnknownInCatchVariables off: `e?.message ?? e` on a caught value is how the mods report errors.
+// - skipLibCheck: herdr's own .d.ts are not ours to check.
+// - types []: the per-mod config lives in a temp dir; no stray node_modules/@types above it.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    // reference/herdr-app/herdr.d.ts is the body of the "herdr" module (no `declare module` around it).
+    "paths": { "herdr": ["../reference/herdr-app/herdr.d.ts"] }
+  },
+  "files": ["../reference/herdr-app/gpui-kit.d.ts", "mods-typings.d.ts"]
+}

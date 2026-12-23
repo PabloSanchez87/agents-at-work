@@ -1,0 +1,33 @@
+agents-at-work
+Copyright 2026 Pablo Sánchez
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project includes files of other projects, some of them modified. herdr/THIRD_PARTY.md
+lists every one with its origin, version, holder, licence and what was changed; the texts of
+the licences are in LICENSE (Apache-2.0) and LICENSES/ (MIT and ISC).
+
+Under the Apache License, Version 2.0:
+
+- Herdr, the app (https://github.com/herdrdev/herdr-app) and its core
+  (https://github.com/herdrdev/herdr-core). Their LICENSE files name no copyright holder.
+- gpui-kit (https://github.com/longbridge/gpui-kit), in the type declarations Herdr generates.
+  Copyright 2024 - 2026 Longbridge <https://longbridge.com>
+- GPUI (https://github.com/zed-industries/zed), in the same declarations.
+  Copyright 2022 - 2025 Zed Industries, Inc.
+- Tokyo Night for Neovim (https://github.com/folke/tokyonight.nvim). Its LICENSE file names no
+  copyright holder.
+- Ports for Herdr (https://github.com/ship-it-mind/herdr-ports), whose NOTICE file says:
+
+    Ports for Herdr
+    Copyright 2026 Ahmed Sultan
+
+    Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+    This project includes modified copies of files from Herdr (https://github.com/herdrdev/herdr-app),
+    licensed under the Apache License, Version 2.0:
+
+    - layouts/main-ports.json is Herdr 0.1.15's `main` layout (defaults/layouts/main.json), cloned with
+      `layout.clone`, with the tab bar pointed at `tabs-ports` and a `ports` block added to the side panel.
+    - mods/tabs-ports/ is Herdr 0.1.15's `tabs` mod (defaults/mods/tabs), cloned with `mod.clone`.
+      Every change is marked with a `// herdr-ports:` comment. Its window-button icons are Herdr's, unchanged.

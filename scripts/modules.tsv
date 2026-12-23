@@ -1,0 +1,73 @@
+# What each module installs: one thing per line, five fields separated by one tab; "-" is an empty field.
+# Read by scripts/modules.py (rules, check). It says who owns what and nothing else: events, matchers, timeouts and the
+# deny rules are in claude/settings.my-herdr.json; the help of the commands, in herdr/mods/my-commands/commands.json.
+# module: a+b = installed only when all of them are on. kind: command, mod, hook, deny, skill, text.
+# platform: posix = not installed on native Windows. codex: before a name = it goes to Codex.
+# The order only counts for text: the block of CLAUDE.md, and the one of Codex, is the pieces that are on, in this order.
+# Layouts, keys and themes are always installed: they are not here.
+#
+# module	kind	name	source	platform
+core	command	fric	scripts/fric.sh	-
+core	command	herdr-window	scripts/herdr-window	-
+core	command	my-herdr-render	herdr/mods/my-viewer/render.sh	-
+core	command	my-name	scripts/my-name.sh	-
+core	command	my-try	scripts/try.sh	posix
+core	command	my-unlink	scripts/unlink.sh	-
+core	command	my-update	scripts/update.py	-
+core	mod	git	herdr/mods/git	-
+core	mod	github	herdr/mods/github	-
+core	mod	my-agents	herdr/mods/my-agents	-
+core	mod	my-commands	herdr/mods/my-commands	-
+core	mod	my-edit	herdr/mods/my-edit	-
+core	mod	my-files	herdr/mods/my-files	-
+core	mod	my-files-menu	herdr/mods/my-files-menu	-
+core	mod	my-files-prompt	herdr/mods/my-files-prompt	-
+core	mod	my-fric	herdr/mods/my-fric	-
+core	mod	my-services	herdr/mods/my-services	-
+core	mod	my-spaces	herdr/mods/my-spaces	-
+core	mod	my-status	herdr/mods/my-status	-
+core	mod	my-tabs	herdr/mods/my-tabs	-
+core	mod	my-viewer	herdr/mods/my-viewer	-
+core	mod	my-watch	herdr/mods/my-watch	-
+core	mod	ports	herdr/mods/ports	-
+core	hook	herdr_context.py	claude/hooks/herdr_context.py	-
+core	hook	zsh_words.py	claude/hooks/zsh_words.py	-
+core	hook	check_mod.py	claude/hooks/check_mod.py	-
+core	hook	statusline.py	claude/statusline.py	-
+core	skill	herdr	claude/skills/herdr	-
+core	text	10-core.md	claude/global/10-core.md	-
+guards	command	my-env	scripts/my_env.py	-
+guards	command	my-grant	scripts/my_grant.py	-
+guards	hook	secrets_guard.py	claude/hooks/secrets_guard.py	-
+guards	hook	publish_gate.py	claude/hooks/publish_gate.py	-
+guards	hook	remote_gate.py	claude/hooks/remote_gate.py	-
+guards	hook	shared_checkout.py	claude/hooks/shared_checkout.py	-
+guards	deny	*	claude/settings.my-herdr.json	-
+guards	skill	herdr-guards	claude/skills/herdr-guards	-
+guards	text	20-guards.md	claude/global/20-guards.md	-
+parallel	command	spawn-child	scripts/spawn-child.sh	-
+parallel	command	my-issue	scripts/issue.sh	-
+parallel	command	my-queue	scripts/my_queue.py	-
+parallel	hook	visible_agents.py	claude/hooks/visible_agents.py	-
+parallel	skill	herdr-parallel	claude/skills/herdr-parallel	-
+feedback	command	my-retro	scripts/retro.py	-
+feedback	hook	permission_denied.py	claude/hooks/permission_denied.py	-
+feedback	skill	retro	claude/skills/retro	-
+feedback	text	30-feedback.md	claude/global/30-feedback.md	-
+tests	skill	my-tests	claude/skills/my-tests	-
+tests	text	40-tests.md	claude/global/40-tests.md	-
+core	text	50-core.md	claude/global/50-core.md	-
+machines	command	my-web	scripts/my_web.py	-
+machines	command	my-orchestrator	scripts/my_orchestrator.py	-
+machines	mod	my-peers	herdr/mods/my-peers	-
+machines	hook	peer_links.py	claude/hooks/peer_links.py	-
+machines	skill	herdr-machines	claude/skills/herdr-machines	-
+machines	text	60-machines.md	claude/global/60-machines.md	-
+accounts	command	my-claude	scripts/my-claude.sh	-
+accounts+parallel	skill	herdr-accounts	claude/skills/herdr-accounts	-
+codex+parallel	skill	herdr-codex	claude/skills/herdr-codex	-
+codex+tests	skill	codex:my-tests	claude/skills/my-tests	-
+codex+tests	text	codex:10-tests.md	claude/global/codex/10-tests.md	-
+codex+machines	text	codex:20-machines.md	claude/global/codex/20-machines.md	-
+versions	command	my-version	scripts/new-version.sh	-
+versions	skill	my-version	claude/skills/my-version	-

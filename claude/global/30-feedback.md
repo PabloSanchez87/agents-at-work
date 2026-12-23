@@ -1,0 +1,1 @@
+If something in herdr or in this environment fails, is missing or would work better another way, note it and go on with the task (from any folder): `fric -t missing|annoying|slow|good "<what happened, in one line>"`, in the user's language (they read it), with no paths, repo names or data from work projects. If `fric` says the machine is missing, tell the user.

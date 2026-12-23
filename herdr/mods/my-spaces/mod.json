@@ -1,0 +1,21 @@
+{
+  "place": "none",
+  "title": "Spaces",
+  "palette": [
+    {
+      "title": "Sounds: All",
+      "command": "my-spaces.sounds-all",
+      "words": "sound sounds audio alerts unmute bell all sonido sonidos todos activar"
+    },
+    {
+      "title": "Sounds: Do not disturb",
+      "command": "my-spaces.sounds-do-not-disturb",
+      "words": "sound sounds audio alerts quiet dnd do not disturb silence no molestar sonido silencio"
+    },
+    {
+      "title": "Sounds: Muted",
+      "command": "my-spaces.sounds-muted",
+      "words": "sound sounds audio alerts mute muted silence off sonido silencio silenciar"
+    }
+  ]
+}

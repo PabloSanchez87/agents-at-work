@@ -1,0 +1,117 @@
+#!/bin/sh
+# herdr-window: like `herdr-app`, but talks to whichever herdr window is open:
+#   - the Windows app in WSL mode (herdr-app.exe), or
+#   - the Linux app inside WSL / on Linux (herdr-app).
+# If both are open, it prefers the Windows one. HERDR_WINDOW=windows|linux
+# forces one. It translates Linux paths to Windows ones in `shot <png>` when talking to the Windows one;
+# there `check <mod>` checks the copy in that app's folder and fails if it is not the folder given.
+# `herdr-window which` says which one it would use.
+#   herdr-window status | do <cmd> … | shot <file.png> | check <mod-folder> | which
+# On native Windows (Git Bash) it uses %LOCALAPPDATA%\\Programs\\herdr-app\\herdr-app.exe (which: native).
+# What the window can do: herdr-app --help, and herdr-window commands.
+set -eu
+case "${1:-}" in -h|--help) sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;; esac
+
+# shot and check inside a git worktree whose my-try test window is running: that window (the user's one loads
+# main's mods, not the worktree's). The worktree is the current folder's, or for check the given folder's.
+# Everything else keeps talking to the user's window. HERDR_APP_HOME or HERDR_WINDOW set wins.
+case "${1:-}" in
+  shot|check)
+    here=$(cd "$(dirname "$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")")" && pwd)
+    from=.; if [ "$1" = check ] && [ -d "${2:-}" ]; then from=$2; fi
+    if [ -z "${HERDR_APP_HOME:-}" ] && [ -z "${HERDR_WINDOW:-}" ] \
+       && try_home=$(cd "$from" && sh "$here/try.sh" home 2>/dev/null); then
+      export HERDR_APP_HOME="$try_home" HERDR_WINDOW=linux
+    fi ;;
+esac
+
+# A herdr core started by ssh (the other machine connected before the window opened) gives its
+# terminals no Windows PATH, so no powershell.exe and "no window". When Windows programs can run here, add the
+# two folders herdr-window needs, at the end as WSL does (only for this process and what it runs).
+# MY_HERDR_WINDOWS_SYSTEM32 moves System32 (tests point it at a missing folder: never the real window).
+win_sys=${MY_HERDR_WINDOWS_SYSTEM32:-/mnt/c/Windows/System32}
+if grep -qi microsoft /proc/version 2>/dev/null && ! command -v powershell.exe >/dev/null 2>&1 \
+   && { [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] || [ -e /proc/sys/fs/binfmt_misc/WSLInterop-late ]; } \
+   && [ -x "$win_sys/WindowsPowerShell/v1.0/powershell.exe" ]; then
+  PATH="${PATH:+$PATH:}$win_sys:$win_sys/WindowsPowerShell/v1.0"; export PATH
+fi
+
+windows_exe() {
+  grep -qi microsoft /proc/version 2>/dev/null || return 1
+  command -v powershell.exe >/dev/null 2>&1 || return 1
+  d=$(powershell.exe -NoProfile -NonInteractive -Command '$env:LOCALAPPDATA' 2>/dev/null | tr -d '\r')
+  [ -n "$d" ] || return 1
+  e="$(wslpath "$d")/Programs/herdr-app/herdr-app.exe"
+  [ -x "$e" ] && printf '%s' "$e"
+}
+is_open() { "$@" status >/dev/null 2>&1; }
+
+pick() {
+  pref=${HERDR_WINDOW:-}
+  win=$(windows_exe || true)
+  if [ "$pref" != linux ] && [ -n "$win" ] && is_open "$win"; then echo "windows $win"; return; fi
+  # Native Windows with herdr-app on the PATH (its installer adds it): Git Bash's uname says MINGW/MSYS/CYGWIN.
+  if [ "$pref" != windows ] && command -v herdr-app >/dev/null 2>&1 && is_open herdr-app; then
+    case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) echo "native herdr-app" ;; *) echo "linux herdr-app" ;; esac; return
+  fi
+  # Native Windows (Git Bash): the app is usually not on the PATH; paths are not translated.
+  nat="${LOCALAPPDATA:-}/Programs/herdr-app/herdr-app.exe"
+  if [ -n "${LOCALAPPDATA:-}" ] && [ -x "$nat" ] && is_open "$nat"; then echo "native $nat"; return; fi
+  echo "none"
+}
+
+set -- "${@:-status}"
+sel=$(pick); kind=${sel%% *}; bin=${sel#* }
+if [ "$1" = which ]; then echo "$kind"; exit 0; fi
+if [ "$kind" = none ]; then
+  # No window: `commands`/`--version` work without one; anything else, a clear error.
+  command -v herdr-app >/dev/null 2>&1 && case "$1" in commands|--version|--skill) exec herdr-app "$@";; esac
+  echo "herdr-window: no herdr window is open (neither Windows nor Linux)." >&2
+  if grep -qi microsoft /proc/version 2>/dev/null && ! command -v powershell.exe >/dev/null 2>&1; then
+    echo "herdr-window: Windows programs cannot run in this WSL session (no powershell.exe), so the Windows window cannot be seen. If the herdr core was started by ssh, run 'hc server restart --fresh' in a WSL terminal outside herdr (docs/guide/two-computers.md)." >&2
+  fi
+  exit 1
+fi
+if [ "$kind" = linux ] || [ "$kind" = native ]; then exec "$bin" "$@"; fi
+
+# Windows: translate Linux paths.
+case "$1" in
+  shot)
+    dest=${2:-herdr-shot.png}
+    tmpw=$(powershell.exe -NoProfile -NonInteractive -Command '[IO.Path]::GetTempPath()' | tr -d '\r')
+    f="my-herdr-shot-$$.png"
+    "$bin" shot "${tmpw}${f}" >/dev/null && mv "$(wslpath "$tmpw")$f" "$dest" && printf '%s\n' "$(cd "$(dirname "$dest")" && pwd)/$(basename "$dest")" ;;
+  check)
+    [ $# -ge 2 ] || { echo "usage: herdr-window check <mod folder>" >&2; exit 2; }
+    # Windows paths are printed with printf, never echo: dash's echo turns \c, \t, \f… in them into escapes.
+    # The Windows app can only check the copy in its own folder (mods/<name>, the one the window loads), so
+    # it checks that and says so, and refuses when that copy is not the folder given (a worktree, a mod not
+    # linked there yet): "check passed" must be about the folder asked for.
+    want=$(cd "$2" 2>/dev/null && pwd -P) || { printf '%s\n' "herdr-window: no such folder: $2" >&2; exit 2; }
+    n=$(basename "$want" | sed "s/'/''/g")
+    # One PowerShell call: the app folder's entry for that name, then its link type and target, if any.
+    info=$(powershell.exe -NoProfile -NonInteractive -Command "\$p = Join-Path \$env:USERPROFILE '.config\\herdr-app\\mods\\$n'; \$p; \$i = Get-Item -LiteralPath \$p -Force -ErrorAction SilentlyContinue; if (\$i) { if (\$i.LinkType) { [string](\$i.Target | Select-Object -First 1) } else { '-' } }" | tr -d '\r')
+    winapp=$(printf '%s\n' "$info" | sed -n 1p); target=$(printf '%s\n' "$info" | sed -n 2p)
+    [ -n "$winapp" ] || { echo "herdr-window: cannot reach Windows (powershell.exe)" >&2; exit 1; }
+    # The folder the window loads, as a WSL path: the link's target ("UNC\wsl.localhost\…", "\\?\UNC\…" or
+    # "\\wsl.localhost\…" back to a /home/… path), or the app folder's own entry when it is a real folder.
+    loads=""
+    case "$target" in
+      "") ;;
+      -) loads=$(wslpath -u "$winapp" 2>/dev/null || true) ;;
+      *) t=$(printf '%s' "$target" | sed 's/^\\\\?\\UNC\\/\\\\/; s/^UNC\\/\\\\/')
+         loads=$(wslpath -u "$t" 2>/dev/null || true) ;;
+    esac
+    [ -z "$loads" ] || loads=$(cd "$loads" 2>/dev/null && pwd -P || printf '%s' "$loads")
+    if [ "$loads" != "$want" ] && [ "$(wslpath -u "$winapp" 2>/dev/null)" != "$want" ]; then
+      if [ -z "$target" ]; then
+        printf '%s\n' "herdr-window: the Windows window has no mod \"$(basename "$want")\" ($winapp does not exist): link it with scripts/link-windows-from-wsl.sh --add, or check this folder with: herdr-app check '$want'" >&2
+      else
+        printf '%s\n' "herdr-window: the Windows window loads $winapp = ${loads:-$target}, not $want; nothing was checked. Check this folder with: herdr-app check '$want' (or open its test window: my-try open)" >&2
+      fi
+      exit 1
+    fi
+    printf '%s\n' "herdr-window: checking $winapp (the Windows window's copy: $want)"
+    exec "$bin" check "$winapp" ;;
+  *) exec "$bin" "$@" ;;
+esac

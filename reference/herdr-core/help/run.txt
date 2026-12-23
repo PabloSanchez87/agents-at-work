@@ -1,0 +1,22 @@
+Start a program, or a template by name with its task: hc run reviewer "review src/x.rs"
+
+Usage: hc run [OPTIONS] [ARGV]...
+
+Arguments:
+  [ARGV]...  Program and arguments, or a template name and its task. With neither argv nor line: that machine's own shell
+
+Options:
+      --json               JSON output even in a terminal
+      --name <NAME>        Name, unique among live terminals: 1-32 of a-z 0-9 - _ 
+      --cwd <CWD>          Working directory (default: where hc runs; through the API, the core's; with --on, that machine's home)
+      --on <MACHINE>       Run it on another machine (see `hc machine ls`); its address is `machine/t7`
+      --label <K=V>        Labels, key=value (repeatable)
+      --parent <PARENT>    Parent terminal (default: the terminal it is started from)
+      --no-parent          No parent, even when started from a terminal
+      --no-notify          Don't type notes about it into its parent
+      --outlive-parent     Keep it running when its parent's program ends (by default it ends too)
+      --rm                 Remove it right after it exits (once a waiting parent has the exit code)
+      --keep               Recover a lost terminal in place using its OSC 7577 resume command, if available, or a shell
+      --bg                 Start it and come back at once (a server, several workers)
+      --timeout <TIMEOUT>  Seconds before a wait checks in, leaving it running (default: config `wait_timeout`, else 180)
+  -h, --help               Print help

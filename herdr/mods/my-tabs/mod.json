@@ -1,0 +1,41 @@
+{
+  "place": "none",
+  "title": "My tabs",
+  "cloned_from": {
+    "name": "tabs",
+    "version": "0.1.15"
+  },
+  "palette": [
+    {
+      "title": "Files: Open document…",
+      "command": "my-tabs.viewer-pick",
+      "words": "open file pdf docx html markdown image view viewer files document abrir archivo imagen ver documento"
+    },
+    {
+      "title": "Paste the agent's suggested ! command",
+      "command": "my-tabs.paste-suggested-command",
+      "words": "bang command prompt suggested run paste agent comando sugerido pegar ejecutar"
+    },
+    {
+      "title": "Watch agents",
+      "command": "my-tabs.watch",
+      "words": "watch agents children grid monitor vigilar agentes hijos cuadricula"
+    },
+    {
+      "title": "Log friction",
+      "command": "mod.open",
+      "args": {
+        "name": "my-fric"
+      },
+      "words": "feedback note complaint improvement fric friction nota queja mejora friccion"
+    },
+    {
+      "title": "Commands…",
+      "command": "mod.open",
+      "args": {
+        "name": "my-commands"
+      },
+      "words": "commands help cheatsheet my grant orchestrator fric issue paste comandos ayuda chuleta pegar"
+    }
+  ]
+}

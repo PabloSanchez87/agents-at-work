@@ -1,0 +1,4 @@
+## herdr (work environment)
+If `$HC_TERMINAL_ID` exists, you are running inside herdr, the user's terminal. Before launching long processes or agents, opening tabs, spaces or panes, showing the user files or web pages, or closing anything, load the `herdr` skill and follow its traffic light.
+Name a herdr session to the user by its label `<machine> · <name>` (`my-name --show <t>`, `my-name --list`), the address only in parentheses: `laptop · conexion (t37)`, never a bare `t37`. A main session names itself with `my-name <name>` once it knows its task; if the user named it (F2), keep that name. Start every `hc send` with your label.
+This environment (herdr + these hooks, skills and rules) comes from the user's my-herdr repo. Working in any other repo, never edit its files: fixes are made there, following its CLAUDE.md.

@@ -1,0 +1,3 @@
+Generated: 2026-12-08T18:04Z
+herdr-app 0.1.21
+hc 0.1.23
