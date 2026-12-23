@@ -16,6 +16,7 @@ BASH = next((p for p in (os.path.join(os.environ.get(v, ""), "Git", "bin", "bash
 APP, BIN = ".config/herdr-app", ".local/bin"
 RECORD = ".config/my-herdr/installed.json"
 CUT = "a cut"
+NOT_HERE = re.compile("WARNING: not found on the PATH of this terminal: .*\n")     # claude and hc may not be in this computer
 
 
 def sh(path):
@@ -254,7 +255,7 @@ class FromBefore(Case):
                 self.before_the_record(settings=settings)
                 before = self.tree()
                 r = self.install(terminal=True)
-                self.assertEqual((r.asked, r.err), ([], ""))
+                self.assertEqual((r.asked, NOT_HERE.sub("", r.err)), ([], ""))
                 new = {BIN + "/my-unlink", BIN + "/my-unlink.cmd"} if "my-unlink" in self.commands() else set()
                 new |= {BIN + "/my-update.cmd"} if "my-update" in self.commands() else set()        # with what lets it be written while it runs
                 self.assertEqual(self.changed(before, self.tree()), {RECORD, *new})
@@ -516,7 +517,7 @@ class Pieces(Case):
         for name in ("layouts/my.json", "keys.json"):
             self.put(f"{APP}/{name}", "{}")
         self.put(APP + "/themes/a-theme.json", "{}\n")
-        self.assertEqual(self.install().err, "")
+        self.assertEqual(NOT_HERE.sub("", self.install().err), "")
         there = {u.get("file") or u["path"]: u["origin"] for u in self.units() if u["kind"] in ("file", "hardlink")}
         self.assertEqual([there[self.at(f"{APP}/{n}")] for n in ("layouts/my.json", "keys.json", "themes/a-theme.json")], ["there"] * 3)
 

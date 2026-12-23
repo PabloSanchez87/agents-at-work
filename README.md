@@ -19,7 +19,7 @@ Other modules stay off until you turn them on: two linked computers, two Claude 
 
 ## Why not just Claude Code's own permissions
 
-This project uses them too. The guards add context that a rule on the text of a command does not have: which branch a push will reach, even after a `cd` or a branch switch in the same command, and whether another agent is working in that folder. To let agents push and merge without asking for a while, you type `! my-grant 2h` yourself. It covers all your agents and repositories, a forced push still asks, and it ends on its own or when you [revoke it](docs/guide/modules/guards.md#how-you-use-them).
+This project uses them too. The guards add context that a rule on the text of a command does not have: which branch a push will reach, even after a `cd` or a branch switch in the same command, and whether another agent is working in that folder. To let agents push and merge without asking for a while, you type `! my-grant 2h` yourself. It covers all your agents and repositories, and it also lets them run things on the computers you linked in Herdr. A forced push to `main` still asks. It ends on its own or when you [revoke it](docs/guide/modules/guards.md#how-you-use-them).
 
 **They are guardrails against mistakes, not a sandbox or a security boundary.** They run as your own user, and they do not see what a script does once it starts. [What the guards do not stop](docs/guard-limits.md) lists the limits I know, each with a test, and what to use alongside them, starting with branch protection on GitHub.
 
@@ -28,7 +28,7 @@ This project uses them too. The guards add context that a rule on the text of a 
 I built this with the same agents it coordinates. Three things that happened:
 
 - Two agents read the whole updater and found nothing serious. A third one, told to reproduce each problem before reporting it, found 14. Six of them had to be fixed before merging.
-- Reviews kept finding one more way to push past the guard, so we tried it against real Git, with [random commands made to be difficult](scripts/gate_trial.py). After the last fix came 2,828 new ones. Of the 714 that moved `main`, the old guard let 622 pass without asking, and the new one none. They were new mixtures of the pieces I knew, so this says nothing about a trick nobody has thought of.
+- Reviews kept finding one more way to push past the guard, so we tried it against real Git, with [random commands made to be difficult](scripts/gate_trial.py). After the last fix came 2,828 new ones. Of the 714 that moved `main`, the old guard let 622 pass without asking, and the new one none. They were new mixtures of the pieces I knew, so this says nothing about a trick nobody has thought of. The old guard is not in this repository, so you can only repeat the half about the new one.
 
   The price is more questions: it asks about 54% of the harmless commands of that test, and the old one asked about 17%. In real use it is small: 9 more questions in about 9,950 push and merge commands from my own sessions.
 - A test changed my real Claude Code settings and left one account without guards for 41 seconds. Now the tests run in a throwaway home folder.
@@ -59,11 +59,12 @@ On Linux or WSL:
 ```sh
 git clone https://github.com/PabloSanchez87/agents-at-work ~/agents-at-work
 cd ~/agents-at-work
+git switch --detach "$(git describe --tags --abbrev=0)"
 ./scripts/link.sh --dry-run    # shows every change and writes nothing
 ./scripts/link.sh              # installs
 ```
 
-On native Windows the installer is `scripts\link.ps1`. Follow the guide for your system the first time. It also says which files change, how to check that the guards work, and how to update:
+The third line goes to the last version that came out, instead of the work of today. On native Windows the installer is `scripts\link.ps1`. Follow the guide for your system the first time. It also says which files change, how to check that the guards work, and how to update:
 
 - [Linux and WSL](docs/guide/install-linux.md)
 - [Native Windows](docs/guide/install-windows.md)

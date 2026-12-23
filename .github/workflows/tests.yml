@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Linux, Python 3.9", os: ubuntu-24.04, python: "3.9" }
+          - { name: "Linux, Python 3.13", os: ubuntu-24.04, python: "3.13" }
+          - { name: "Windows, Python 3.13", os: windows-2025, python: "3.13" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0    # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tests
+        run: python -I tests/run.py -j 4 --log "$RUNNER_TEMP/tests.log"
+      - name: Shell scripts
+        if: runner.os == 'Linux'
+        run: shellcheck scripts/*.sh
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
+        with:
+          name: log-${{ matrix.os }}-${{ matrix.python }}
+          path: ${{ runner.temp }}/tests.log

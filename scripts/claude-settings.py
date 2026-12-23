@@ -20,7 +20,7 @@ off (module.guards=off) needs a person who types a code at a terminal; without o
 
   claude-settings.py [--dry-run] [<profile folder>...]
 Exit: 0 ok, 1 nothing was changed, or it says which file to put back by hand."""
-import collections, concurrent.futures, contextlib, copy, json, os, shlex, shutil, subprocess, sys, tempfile, types
+import collections, concurrent.futures, contextlib, copy, json, os, re, shlex, shutil, subprocess, sys, tempfile, types
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # python3 -I does not add it
 import installed  # noqa: E402
@@ -266,6 +266,14 @@ def units_of(record, file, before, after, ours, rows, states):
     return list(out.values())
 
 
+def turned_off(rules):
+    """What new deny rules mean, for the preview: the commands no agent can run, by name, and how many are about files."""
+    commands = [re.sub(r"^Bash\((.*?)\*?\)$", r"\1", r) for r in rules if not re.match(r"(Read|Edit)\(|Bash\(cat ", r)]
+    files = len(rules) - len(commands)
+    return ([f"    turned off for agents, in every project: {', '.join(commands)}"] if commands else []) + (
+        [f"    {files} of the deny rules: files that usually hold passwords and keys"] if files else [])
+
+
 def changes_in(before, after):
     """The lines of the preview: what is new, counted; what is replaced or goes, one by one. And how many of each."""
     def things(settings):
@@ -294,6 +302,7 @@ def changes_in(before, after):
             new["hook" if t[0] == "hook" else f"{t[1]} rule" if t[0] == "rule" else shown] += 1
     counts = {"added": sum(new.values()), "replaced": len(lines), "removed": len(gone)}
     lines += [f"  - {shown}" for _, shown in gone]
+    lines += turned_off([t[2] for t, _ in come if t[:2] == ("rule", "deny")])
     return ["+ " + ", ".join(what if what in after else f"{n} {what}" + "s" * (n > 1) for what, n in new.items())] * bool(new), lines, counts
 
 

@@ -1,7 +1,7 @@
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex, TextView, TextareaState, Textarea } from "gpui-base";
 import { theme, closeOverlay, setShared, shared, run } from "herdr";
-import { split, want, avatar } from "./media.js";
+import { split, want, avatar, siteOf } from "./media.js";
 import { entries, tally, loginOf } from "./timeline.js";
 import { primer, glyph, spinner, ago, openUrl, issueState, prState, checksOf, runState, glyphOf, labelChip, button, badge, segmented } from "./ui.js";
 import { ghJson, gh, localState } from "./gh.js";
@@ -165,11 +165,11 @@ export class Viewer {
     const { got, pending } = want(part.image);
     this.waitFor(pending, cx);
     if (!got?.path) {
-      const lost = got === "missing";
+      const away = got === "elsewhere", lost = away || got === "missing"; // my-herdr: away
       return h_flex().id(key).h(lost ? 36 : 120).w_full().flex_none().px(12).gap(8).items_center().justify_center().rounded(6).border_1().border_color(t.border).bg(t.raised)
         .text_size(12).text_color(t.muted).cursor_pointer().on_click(() => openUrl(part.image))
         .child(lost ? glyph("image", 14, t.muted) : spinner(14, t.muted))
-        .child(div().min_w(0).truncate().child(lost ? `Couldn't show this image${part.alt ? ` (${part.alt})` : ""} · open it` : "Loading image…"));
+        .child(div().min_w(0).truncate().child(lost ? `${away ? `Image on ${siteOf(part.image)}` : "Couldn't show this image"}${part.alt ? ` (${part.alt})` : ""} · open it` : "Loading image…"));
     }
     const fit = Math.max(200, (this.column ?? 760) - 34), w = Math.min(part.width ?? got.width, got.width, fit);
     return div().id(key).flex_none().cursor_pointer().on_click(() => openUrl(part.image)).child(image(got.path).w(w).h(Math.round(got.height * w / got.width)).rounded(6));

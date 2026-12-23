@@ -1,8 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: A security problem
-    url: https://github.com/PabloSanchez87/agents-at-work/security/advisories/new
-    about: Please report it in private.
   - name: What the guards do not stop
     url: https://github.com/PabloSanchez87/agents-at-work/blob/main/docs/guard-limits.md
     about: The limits that are already known.

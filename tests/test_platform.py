@@ -20,6 +20,12 @@ class TestGitBashDirs(unittest.TestCase):
                 path = _git_bash_dirs(os.path.join(self.git, found), "x")
                 self.assertEqual(path.split(os.pathsep), self.want + ["x"])
 
+    def test_the_folder_that_git_uses_since_2_56(self):
+        os.rename(os.path.join(self.git, "mingw64"), os.path.join(self.git, "ucrt64"))
+        want = [os.path.join(self.git, "ucrt64", "bin"), os.path.join(self.git, "usr", "bin"), "x"]
+        for found in (os.path.join("cmd", "git.exe"), os.path.join("ucrt64", "bin", "git.exe")):
+            self.assertEqual(_git_bash_dirs(os.path.join(self.git, found), "x").split(os.pathsep), want)
+
     def test_nothing_to_add_when_both_are_on_path(self):
         found = os.path.join(self.git, "mingw64", "bin", "git.exe")
         self.assertIsNone(_git_bash_dirs(found, os.pathsep.join(self.want)))

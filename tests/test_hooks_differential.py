@@ -154,7 +154,7 @@ EXPECTED[DOC + "echo me@company.env.invalid\nEOF"] = {"secret": True}
 
 # the old hc send path leaves out a text that names a secret only when hc ls confirms a live agent, and a text
 # that starts with ! or /, has a control character or attaches @<secret> is checked whole. Here hc is patched to
-# answer nothing, so every such send is denied (the live-agent cases pass in tests/test_secrets_guard.py, Issue263).
+# answer nothing, so every such send is denied (the live-agent cases pass in tests/test_secrets_guard.py, ReportsToALiveAgent).
 HC_SEND_263 = (
     "cd /p && hc send t1 \"done, without reading credentials.json\"",
     "cd /p && hc send t1 'see .env'",

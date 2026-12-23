@@ -70,7 +70,7 @@ The guard of the shared checkout lets the call through when it fails: the other 
 
 ## Publish gate
 
-**Stops**: it asks you before a merge of a pull request, before a push to `main` or `master`, or whose branch it cannot tell, and before a force push or one that deletes a branch. You can lift the first two for a while with `my-grant`, but not the last one. One kind of force push passes without a question, on purpose: the one with a lease that names its branch, when that is not `main` or `master`, as after a rebase. Git itself refuses it if somebody else pushed to that branch meanwhile.
+**Stops**: it asks you before a merge of a pull request, before a push to `main` or `master`, or whose branch it cannot tell, and before a force push or one that deletes a branch. You can lift the first two for a while with `my-grant`, but not the last one. One kind of force push passes without a question, on purpose: the one with a lease that names its branch, when that is not `main` or `master`, as after a rebase. Git itself refuses it if somebody else pushed to that branch since your last `git fetch`.
 
 **Does not stop**:
 

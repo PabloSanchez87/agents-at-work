@@ -1111,6 +1111,7 @@ class Uninstall(Case):
         self.assertIn(f"stays: {self.at('.claude-x/settings.json')}: not something", r.out)
 
     @posix_only("folder permissions")
+    @unittest.skipIf(getattr(os, "geteuid", lambda: 1)() == 0, "root reads every folder")
     def test_what_a_run_cannot_read_or_give_back_stays_in_the_record(self):
         profile = {"CLAUDE_CONFIG_DIR": self.at(".claude-x")}
         self.everything_on()

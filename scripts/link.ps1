@@ -73,8 +73,8 @@ function Find-GitBash {
     $c = @($env:CLAUDE_CODE_GIT_BASH_PATH)
     $git = Get-Command git.exe -ErrorAction SilentlyContinue
     if ($git) {
-        $top = Split-Path (Split-Path $git.Source)      # ...\Git\cmd\git.exe; from inside Git Bash, ...\Git\mingw64\bin\git.exe
-        if ((Split-Path $top -Leaf) -match "^(mingw|clang)") { $top = Split-Path $top }
+        $top = Split-Path (Split-Path $git.Source)      # ...\Git\cmd\git.exe; from inside Git Bash, ...\Git\mingw64\bin\git.exe (ucrt64 since Git 2.56)
+        if ((Split-Path $top -Leaf) -match "^(mingw|clang|ucrt)") { $top = Split-Path $top }
         $c += Join-Path $top "bin\bash.exe"
     }
     $c += @("$env:ProgramFiles\Git\bin\bash.exe", "$env:LOCALAPPDATA\Programs\Git\bin\bash.exe")

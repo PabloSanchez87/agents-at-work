@@ -324,6 +324,9 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # before --help: its text is not ASCII
     os.environ["MY_HERDR_NO_DECISION_LOG"] = "1"   # no test writes the user's decision log
     a = ap.parse_args()
+    if os.name == "nt":     # a long user name comes shortened there (LONGNA~1), and git and the scripts write it whole
+        os.environ["TEMP"] = os.environ["TMP"] = os.path.realpath(tempfile.gettempdir())
+        tempfile.tempdir = None
     if a.j is None:
         a.j = min(os.cpu_count() or 4, 8) if os.name == "nt" else (os.cpu_count() or 4)
     a.top = os.path.abspath(a.top)

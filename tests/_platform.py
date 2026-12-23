@@ -23,13 +23,13 @@ def _git_bash_path():
 def _git_bash_dirs(found, path):
     """The PATH with Git's mingw64/bin and usr/bin put first, if they exist and are missing (None: nothing to add).
     `found` is git.exe or sh.exe in any of Git's layouts: Git/cmd, Git/bin, Git/usr/bin or Git/mingw64/bin
-    (also mingw32) all lead to the Git folder."""
+    (also mingw32, and ucrt64 since Git 2.56) all lead to the Git folder."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(found)))
-    if os.path.basename(root).lower() in ("usr", "mingw64", "mingw32"):
+    if os.path.basename(root).lower() in ("usr", "mingw64", "mingw32", "ucrt64"):
         root = os.path.dirname(root)
     parts = path.split(os.pathsep)
     have = {os.path.normcase(os.path.normpath(p)) for p in parts if p}
-    add = [d for d in (os.path.join(root, "mingw64", "bin"), os.path.join(root, "usr", "bin"))
+    add = [d for d in (*(os.path.join(root, x, "bin") for x in ("ucrt64", "mingw64")), os.path.join(root, "usr", "bin"))
            if os.path.isdir(d) and os.path.normcase(os.path.normpath(d)) not in have]
     return os.pathsep.join(add + parts) if add else None
 

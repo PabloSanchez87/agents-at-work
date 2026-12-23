@@ -23,7 +23,7 @@ class Case(unittest.TestCase):
         """A server that runs handler(conn) for each connection; returns its address."""
         s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
         s.bind((host, 0))
-        s.listen(16)
+        s.listen(512)       # Windows refuses the ones that do not fit
         self.addCleanup(s.close)
 
         def one(c):

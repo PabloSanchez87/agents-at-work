@@ -1,6 +1,6 @@
 # Inicio rápido
 
-Este proyecto añade a [Herdr](https://herdr.dev), una terminal para trabajar con agentes de IA, lo que echábamos en falta para usarla con Claude Code: paneles laterales, guardianes que frenan accidentes habituales, órdenes para lanzar varios agentes a la vez y reglas que Claude Code lee solo.
+Este proyecto añade a la [aplicación de escritorio de Herdr](https://herdr.dev) (`herdr-app` y `hc`), donde se trabaja con agentes de IA, lo que echábamos en falta para usarla con Claude Code: paneles laterales, guardianes que frenan accidentes habituales, órdenes para lanzar varios agentes a la vez y reglas que Claude Code lee solo. No sirve para Herdr TUI, que es otro producto.
 
 Esta página es para Linux y WSL. Para Windows nativo hay [otra guía](install-windows.md), en inglés. El resto de la documentación también está en inglés: [índice](index.md).
 
@@ -42,7 +42,7 @@ git switch --detach <version>
 ./scripts/link.sh --dry-run
 ```
 
-Lo último enseña todo lo que va a cambiar y no escribe nada. Fíjate en `~/.claude`: los guardianes y las reglas que pone ahí valen para **todos** tus proyectos, no solo dentro de Herdr. Si te parece bien:
+Lo último enseña todo lo que va a cambiar y no escribe nada. Fíjate en `~/.claude`: los guardianes y las reglas que pone ahí valen para **todos** tus proyectos, no solo dentro de Herdr. También impiden a los agentes usar [algunas órdenes](modules/guards.md#commands-that-agents-cannot-run), como `gh repo create`. Si te parece bien:
 
 ```sh
 ./scripts/link.sh

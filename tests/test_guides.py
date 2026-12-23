@@ -142,8 +142,8 @@ OTHER_PROGRAMS = {k: set(v.split()) for k, v in {
     "apt": "install -y git python3 gh poppler-utils micro iproute2 lsof libxkbcommon0 openssh-server",
     "cd": "", "echo": "laptop srv", "rm": "-f", "mv": "", "cp": "--remove-destination", "mkdir": "-p -m", "command": "-v fric my-name spawn-child herdr-window", "export": "",
     "claude": "--version", "codex": "login --device-auth", "curl": "-fsSL", "docker": "",
-    "gh": "auth status login --hostname --git-protocol https --web",
-    "git": "clone fetch log --oneline diff --stat HEAD origin pull switch --detach ORIG_HEAD main restore reference push --version",
+    "gh": "auth status login --hostname --git-protocol https --web token gist repo create delete",
+    "git": "clone fetch log --oneline diff --stat HEAD origin pull switch --detach ORIG_HEAD main restore reference push --version describe --tags --abbrev credential",
     "loginctl": "enable-linger --", "lsof": "", "micro": "", "sh": "",
     "ssh": "desktop hc --version srv", "ssh-add": "", "ssh-agent": "-a", "ssh-copy-id": "-i desktop", "ssh-keygen": "-t ed25519 -f",
     "sshd": "-t", "sysctl": "--system", "systemctl": "restart ssh --user daemon-reload enable disable", "service": "ssh start",
@@ -404,7 +404,8 @@ class WindowsGuide(unittest.TestCase):
     def run_block(self, body):
         script = os.path.join(self.tmp, "block.ps1")
         with open(script, "w", encoding="utf-8-sig", newline="\r\n") as f:
-            f.write("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + body + "exit $LASTEXITCODE\n")
+            # The usual console. One with UTF-8 puts a mark before what it sends to a program, and the guide says what happens then.
+            f.write("[Console]::InputEncoding = [Text.Encoding]::ASCII\n[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + body + "exit $LASTEXITCODE\n")
         r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script], cwd=self.repo, env=self.env,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
         return r.returncode, r.stdout.decode("utf-8", "replace")

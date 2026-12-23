@@ -780,7 +780,7 @@ class OrchestratorHookEnd(Base):
         self.assertEqual(self.hook("python3 scripts/my_gr*.py 2h"), "deny")
 
 
-class Issue205(unittest.TestCase):
+class GrantStatusInPipes(unittest.TestCase):
     """the grant's exact status read piped into plain readers passes, and the deny message names what hit.
     In process, so it stays fast on Windows. That nothing else got looser than before is checked by
     tests/test_hooks_differential.py."""
@@ -849,7 +849,7 @@ class Issue205(unittest.TestCase):
         self.assertIn("a pipeline names my-grant", hit)
 
 
-class Issue205HookEnd(Base):
+class GrantStatusInPipesHookEnd(Base):
     def test_deny_message_names_what_hit_and_the_way_out(self):
         d = {"tool_name": "Bash", "tool_input": {"command": "python3 - <<'EOF'\ns = 'my-grant'\nEOF"}, "cwd": self.rbranch}
         r = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(d), capture_output=True, text=True,
@@ -888,7 +888,7 @@ class HugeCommand(Base):
         self.assertNotIn("256 KB", out["permissionDecisionReason"])
 
 
-class Issue222(unittest.TestCase):
+class GluedSubshells(unittest.TestCase):
     """shlex joins a run of signs into one token (`)>`, `;)|`), so a subshell glued to a
     redirection or a pipe hid where its output went. A subshell that names a guarded name (or whose redirection
     does) and sends its output to a file or a pipe is denied, glued or spaced. In process."""
@@ -942,7 +942,7 @@ class Issue222(unittest.TestCase):
         self.assertTrue(self.pg.tries_to_grant_itself(f"(cat {G}) <>/dev/null", REPO))   # <> opens for writing
 
 
-class Issue222HookEnd(Base):
+class GluedSubshellsHookEnd(Base):
     def test_the_state_file_cannot_be_written_from_a_glued_subshell(self):
         # through the hook's JSON on stdin; the grant command itself is never run
         for c in ["(cat /tmp/x)>~/.local/state/my-herdr/publish-grant.json",
@@ -966,7 +966,7 @@ class Issue222HookEnd(Base):
         self.assertEqual(json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"], "deny", r.stderr[-500:])
 
 
-class Issue241(unittest.TestCase):
+class OnlyPlainPipes(unittest.TestCase):
     """Rule P: in a command that names a guarded name, only a plain | between readers and >/dev/null, 2>&1,
     1>&2 pass, and only in a flat command (no subshell, group or function); the guarded command itself takes no pipe
     or redirection outside the status grammar. A # is a comment only at a word start. Deny reasons echo no token of

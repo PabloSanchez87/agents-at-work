@@ -3,6 +3,15 @@
 What changes for who uses my-herdr, by version. `my-update` shows the sections between your version and the one it goes to. One
 section for each version, the newest first, with its tag as the title: `## v1.2.3`.
 
+## v0.2.0
+
+- The installer names the commands that its rules turn off for the agents, and the guide says why.
+- The README installs the last version that came out, and says all that `my-grant` covers.
+- The GitHub panel shows by itself the pictures that GitHub keeps. The others open in the browser with a click.
+- On native Windows, the installer finds the Git Bash of Git 2.56 and later when Git is not in its usual folder.
+- The tests run on GitHub, on Linux and Windows, for every pull request.
+- The page to open an issue shows the security entry once.
+
 ## v0.1.0
 
 The first public version.

@@ -24,7 +24,23 @@ There are four. They look at each step of Claude Code before it happens, in all 
 | Other computers | asks you before an agent runs something on a computer linked in Herdr, or shows a port to your private network |
 | Shared folder | asks you before an agent changes the branch of a folder where another agent is working |
 
+One forced push passes without a question: `--force-with-lease` with the name of its own branch, never `main` or `master`. It is what an agent needs after a rebase, and git refuses it if somebody else pushed there since the last `git fetch`.
+
 Besides them there are rules of Claude Code itself that keep it from opening the same secret files.
+
+### Commands that agents cannot run
+
+The same rules turn some commands off for the agents, also in **all your projects**. You can still run them yourself, in a terminal or in Claude Code with `!` in front:
+
+| Command | Why |
+|---|---|
+| `gh auth token`, `git credential` | they print your passwords for GitHub |
+| `gh gist`, `gh repo create` | they can make something of yours public |
+| `gh repo delete` | it cannot be undone |
+| `fric --push`, `fric --review` | they send your notes out of this computer: see [feedback](feedback.md) |
+| The PowerShell tool | the guards cannot read its commands |
+
+To let the agents use one, take its line out of `permissions.deny` in `~/.claude/settings.json`. The installer puts it back the next time it runs.
 
 ## How you use them
 
@@ -36,7 +52,7 @@ You do nothing: when a guard asks, you answer yes or no.
 ! my-grant 2h
 ```
 
-For that time they can merge, push to `main` and run things on your linked computers without asking. It holds for all your agents and all your repositories, and 12 hours is the most. A forced push still asks. `my-grant status` says what it has let through, and `my-grant revoke` ends it. The guard stops an agent that tries to give itself this permission in the usual ways. It is not a lock: the permission is a file of your own user.
+For that time they can merge, push to `main` and run things on your linked computers without asking. It holds for all your agents and all your repositories, and 12 hours is the most. Any other forced push than the one above still asks. `my-grant status` says what it has let through, and `my-grant revoke` ends it. The guard stops an agent that tries to give itself this permission in the usual ways. It is not a lock: the permission is a file of your own user.
 
 **To work with passwords without showing them**, there is `my-env`. It says which variables a `.env` file has, and never their values:
 
@@ -70,7 +86,7 @@ Then it stops the step, to be safe, and Claude Code can do almost nothing. You w
 
 - Commands: `my-env` and `my-grant`.
 - Skill: `herdr-guards`, which tells the agent the right way when a guard stops it.
-- Four hooks and the rules for secret files, in `~/.claude/settings.json`.
+- Four hooks, and the rules for secret files and for the commands above, in `~/.claude/settings.json`.
 
 ## Turn it off and on
 
