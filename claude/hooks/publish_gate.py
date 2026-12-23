@@ -42,7 +42,7 @@ if __name__ == "__main__":   # the analysis runs in a child, under a fail-closed
     import deadline
     deadline.supervise("publish_gate", TIMEOUT, "publish gate")
 
-import collections, fnmatch, functools, itertools, json, os, re, shlex, subprocess, sys, time, warnings
+import collections, functools, itertools, json, os, re, shlex, subprocess, sys, time, warnings
 
 MAX_S = 12 * 3600
 MAX_COMMAND = 256 * 1024   # characters of a Bash command; above it, deny without parsing (fail closed)
@@ -1098,6 +1098,59 @@ def console_views(text):
     return text, re.sub(r"[\^`'\"\\]", "", text)
 
 
+QUOTED = r"""'[^']*'|"(?:\\.|[^"\\])*"|\\."""
+PIECES = re.compile(QUOTED + r"""|[\s;&|()<>/]+|[^\s;&|()<>/'"\\]+|.""", re.S)
+IN_BRACKET = re.compile(r"[\]\[!^:.=\\-]")
+
+
+def quoted_brackets(cmd, depth=0):
+    """cmd with each wildcard bracket that has a quoted sign inside (["!"a-z], [a\\]b]) as a ?, or as a * to the end of
+    its word or folder if where it ends is not certain; or cmd itself. A quoted sign is a letter for the shell, and
+    the words lose their quotes. In quoted code too."""
+    if "[" not in cmd or depth > 4 or not re.search(r"['\"\\]", cmd):
+        return cmd
+    out, word = [], []      # the word: its characters, and its quoted pieces whole
+    for x in PIECES.findall(cmd) + [" "]:
+        if x[0] in ";&|()<>/" or x[0].isspace():
+            out += plain_brackets(word) + [x]
+            word = []
+        elif len(x) > 1 and x[0] == "\\":
+            word.append(x)
+        elif len(x) > 1 and x[0] in "'\"":
+            word.append(x[0] + quoted_brackets(x[1:-1], depth + 1) + x[0])
+        else:
+            word += x
+    return "".join(out)[:-1]
+
+
+def plain_brackets(word):
+    """quoted_brackets() of one word."""
+    odd = [len(x) > 1 and bool(IN_BRACKET.search(x[1:] if x[0] == "\\" else x[1:-1])) for x in word]
+    if "[" not in word or True not in odd:
+        return word
+    out, i, n = [], 0, len(word)
+    while i < n:
+        if word[i] != "[":
+            out.append(word[i])
+            i += 1
+            continue
+        first = j = i + 1 + (word[i + 1:i + 2] in (["!"], ["^"]))
+        while j < n and (word[j] != "]" or j == first):
+            j += 1
+        if j >= n:      # it never closes, and so no later one does
+            break
+        if any("[" in x for x in word[i + 1:j]):        # maybe a class: its ] is not the end
+            return out + ["*"] if True in odd[i:] else out + word[i:]
+        out += ["?"] if True in odd[i:j] else word[i:j + 1]
+        i = j + 1
+    return out + word[i:]
+
+
+def all_readings(cmd):
+    """readings(), and those with a quoted sign inside a bracket: they can only add a hit."""
+    return list(dict.fromkeys(readings(cmd) + readings(quoted_brackets(cmd))))
+
+
 def without_carets(cmd):
     """cmd.exe drops ^ (`cmd /c m^y-grant 2h`): the command without them if it names a console, else None."""
     return cmd.replace("^", "") if "^" in cmd and CONSOLE_NAME.search(cmd) else None
@@ -1593,9 +1646,117 @@ def words(cmd, hide_quoted=False):
 def our_folder(folder, cwd):
     """Can the grant command or its state file be in this folder? (the repo's scripts/, ~/.local/bin or the
     state folder). Wildcards are only resolved there."""
-    c = os.path.normpath(os.path.join(cwd or ".", os.path.expanduser(folder))) if folder else (cwd or "")
+    c = os.path.normpath(os.path.join(cwd or ".", os.path.expanduser(folder)))      # also without a folder: `cd .`
     c = c.replace("\\", "/")
     return os.path.basename(c) in ("scripts", "bin") or "/.local/state" in c or c.endswith("/state")
+
+
+# those of POSIX: [:word:] is only of bash, so it is not certain
+CLASSES = {"alpha": str.isalpha, "digit": str.isdigit, "alnum": str.isalnum, "upper": str.isupper, "lower": str.islower,
+           "space": str.isspace, "blank": lambda c: c in " \t", "xdigit": lambda c: c in "0123456789abcdefABCDEF",
+           "punct": lambda c: c.isprintable() and not c.isalnum() and not c.isspace(),
+           "cntrl": lambda c: not c.isprintable(), "graph": lambda c: c.isprintable() and not c.isspace(),
+           "print": str.isprintable}
+
+
+def bracket(p, i):
+    """The bracket that opens at p[i] as the shell reads it: (its test of a character, where it ends). The test takes the
+    character and whether the other case counts; it is None if the locale decides (a range such as a-Z), or with a ^:
+    a negation for bash and zsh, a letter for dash 0.5.12. (None, i): it never closes, so [ is a letter. (None, None): what it holds, and so where it ends, is not certain."""
+    j, n = i + 1, len(p)
+    negated = p[j:j + 1] in ("!", "^")
+    first = j = j + negated
+    tests, certain = [], p[i + 1:i + 2] != "^"
+    if not certain and p[j:j + 1] == "]":       # nor do they agree on its end
+        return None, None
+    while j < n and (p[j] != "]" or j == first):
+        c = p[j]
+        if c == "[" and p[j + 1:j + 2] in (":", ".", "="):
+            m = re.compile(r"\[:(\w+):\]").match(p, j)
+            if not m or m.group(1) not in CLASSES:
+                return None, None
+            tests.append(CLASSES[m.group(1)])
+            j = m.end()
+        elif c == "\\" and p[j + 1:j + 2] not in ("", "]", "[", "-"):     # an escape or a letter: it ends at the same place
+            tests.append(lambda x: x == "\\")
+            j += 1
+        elif c == "\\":
+            return None, None
+        elif p[j + 1:j + 2] == "-" and p[j + 2:j + 3] not in ("", "]"):
+            end = p[j + 2]
+            if end in "[\\":
+                return None, None
+            if c == "]":
+                certain = False         # zsh sees no range there
+            elif c <= end:
+                certain = certain and not (negated and c.isalpha() and end.isalpha() and c.islower() != end.islower())
+                tests.append(lambda x, a=c, b=end: a <= x <= b)
+            elif c.isalpha() and end.isalpha():
+                certain = False
+            j += 3      # any other range the wrong way round holds nothing
+        else:
+            tests.append(lambda x, a=c: x == a)
+            j += 1
+    if j >= n:      # [!] is any character for zsh
+        return (None, first + 1) if negated and p[first:first + 1] == "]" else (None, i)
+    if not certain:
+        return None, j + 1
+    if negated:         # the other case would be in nearly every one
+        return lambda x, fold: not any(t(x) for t in tests), j + 1
+    return lambda x, fold: any(t(y) for y in cases(x, fold) for t in tests), j + 1
+
+
+def cases(x, fold):
+    return (x, x.lower(), x.upper()) if fold else (x,)
+
+
+@functools.lru_cache(maxsize=1024)
+def wildcard_steps(pattern):
+    """(the steps of a wildcard, is all of it certain?). A step is None for any text, else the test of one character."""
+    steps, i, certain, closes = [], 0, True, True
+    while i < len(pattern):
+        c, i = pattern[i], i + 1
+        if c == "*":
+            steps.append(None)
+            continue
+        if c == "?":
+            steps.append(lambda x, fold: True)
+            continue
+        if c == "[" and (closes or pattern[i:i + 1] in (":", ".", "=")):    # after one that never closes, only [:alpha:]
+            test, end = bracket(pattern, i - 1)
+            if end is None:
+                return steps + [None], False
+            if end >= i:
+                steps.append(test or (lambda x, fold: True))
+                i, certain = end, certain and test is not None
+                continue
+            closes = False
+        elif c == "\\" and i < len(pattern):
+            c, i = pattern[i], i + 1
+        steps.append(lambda x, fold, a=c: a in cases(x, fold))
+    return steps, certain
+
+
+def shell_match(name, pattern, sure=False, fold=True):
+    """Does the shell's wildcard match the name? Not fnmatch: it reads brackets in another way, and Python 3.9 fails on
+    some. fold: the other case of a letter counts too. What is not certain counts as a match. sure (for what a search
+    leaves out): the exact case, and what is not certain is no match. It never raises."""
+    steps, certain = wildcard_steps(pattern)
+    if sure and not certain:
+        return False
+    fold = fold and not sure
+    at, k, star, back = 0, 0, None, 0       # on a miss, only the last * takes one character more
+    while at < len(name):
+        if k < len(steps) and steps[k] is None:
+            star, back, k = k, at, k + 1
+        elif k < len(steps) and steps[k](name[at], fold):
+            at, k = at + 1, k + 1
+        elif star is not None:
+            back += 1
+            at, k = back, star + 1
+        else:
+            return False
+    return all(s is None for s in steps[k:])
 
 
 def resolve_wildcard(t, cwd, g=None):
@@ -1605,7 +1766,7 @@ def resolve_wildcard(t, cwd, g=None):
     Case is ignored (Windows file systems ignore it); g: the guard whose names come first."""
     b, folder = os.path.basename(t), os.path.dirname(t)
     g = g or GRANT
-    match = lambda n, pat: fnmatch.fnmatchcase(n, pat.lower())
+    match = shell_match
     if not any(c in b for c in "*?["):
         return t
     if any(c in folder for c in "*?["):
@@ -1863,12 +2024,12 @@ def loop_only_reads(segs, w):
 def tries_to_grant_itself(cmd, cwd=None):
     """What hit (a short text for the deny message) if a Bash command may run the grant command, copy it or write
     its state file; None otherwise."""
-    return next(filter(None, (tries_one(c, cwd) for c in readings(cmd))), None)
+    return next(filter(None, (tries_one(c, cwd) for c in all_readings(cmd))), None)
 
 
 def tries_to_orchestrate(cmd, cwd=None):
     """What hit if a Bash command may run my-orchestrator (other than --show), copy it or write its label; else None."""
-    return next(filter(None, (tries_one(c, cwd, ORCHESTRATOR) for c in readings(cmd))), None)
+    return next(filter(None, (tries_one(c, cwd, ORCHESTRATOR) for c in all_readings(cmd))), None)
 
 
 # The grant's status read by its bare name, piped into plain filters: `my-grant status | head`. Nothing else
@@ -2073,7 +2234,7 @@ def tries_one(cmd, cwd=None, g=GRANT):
             if sub in GIT_MANAGEMENT:   # read, record or restore under the same name; messages that quote it
                 continue
             where = os.path.join(folder or ".", os.path.expanduser(dir_c)) if dir_c else folder
-            if sub == "mv" and not state and g.mv and mv_allowed(args, where, g.mv):
+            if sub == "mv" and not state and not note and g.mv and mv_allowed(args, where, g.mv):
                 continue
             return said(lambda: f"a git subcommand with {what} (only reads, add/rm/commit/restore and the planned mv pass){note}")
         if b == "gh" and len(clean) > 1 and clean[1] in GH_TEXT:

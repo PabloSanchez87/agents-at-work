@@ -51,7 +51,11 @@ class Case(unittest.TestCase):
         return p
 
     def connect(self, p):
-        c = socket.create_connection(("127.0.0.1", p.port), timeout=T)
+        try:
+            c = socket.create_connection(("127.0.0.1", p.port), timeout=T)
+        except ConnectionResetError:    # accepted and closed before connect() returned: one that is already closed
+            c, other = socket.socketpair()
+            other.close()
         self.addCleanup(c.close)
         return c
 

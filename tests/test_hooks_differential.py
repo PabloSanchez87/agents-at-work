@@ -479,14 +479,25 @@ class AgainstDefaultBranch(Loaded):
         p.start()
         self.addCleanup(p.stop)
 
+    def base_verdicts(self, c, cwd):
+        """The base's verdicts, or None if it cannot read the command on this Python: up to v0.2.0 a wildcard such as
+        [z-a] raises re.error on 3.9."""
+        try:
+            return verdicts(self.old, c, cwd)
+        except re.error:
+            return None
+
     @slow   # ~7,600 commands x 3 folders x 2 versions
     def test_every_check_is_the_default_branchs_except_the_expected_ones(self):
         self.git_once()
-        changed, missing = [], []
+        changed, missing, left = [], [], set()
         for c in corpus():
             # REPO and scripts/: wildcards resolve in our folders (a bare my_g* from scripts/), git knows the branch
             for cwd in (self.tmp, REPO, os.path.join(REPO, "scripts")):
-                old, new = verdicts(self.old, c, cwd), verdicts(self.new, c, cwd)
+                new, old = verdicts(self.new, c, cwd), self.base_verdicts(c, cwd)
+                if old is None:
+                    left.add(c)
+                    continue
                 if c in REDIRECTED:
                     old["publish"] = max(old["publish"], self.old[0].classify(REDIRECTED[c], cwd), key=self.new[0].RANK.get)
                 elif c in REDIRECTED_LEASE:
@@ -501,6 +512,9 @@ class AgainstDefaultBranch(Loaded):
                             f"{check} in {cwd}: base {old[check]!r}, here {new[check]!r}: {c!r}")
         self.assertEqual(changed, [], "verdicts that changed and are not in EXPECTED")
         self.assertEqual(missing, [], "EXPECTED changes that did not happen")
+        self.assertEqual([c for c in left if "[" not in c], [], "only a bracket makes the base fail")
+        if left:
+            print(f"left out, since the base cannot read them on this Python: {len(left)}", file=sys.stderr)
 
     @slow
     def test_every_entry_point_decision_is_the_default_branchs_except_the_expected_ones(self):
