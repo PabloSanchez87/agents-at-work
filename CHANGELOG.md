@@ -3,6 +3,10 @@
 What changes for who uses my-herdr, by version. `my-update` shows the sections between your version and the one it goes to. One
 section for each version, the newest first, with its tag as the title: `## v1.2.3`.
 
+## v0.2.1
+
+- The guards read a wildcard with brackets as the shell does, also with Python 3.9.
+
 ## v0.2.0
 
 - The installer names the commands that its rules turn off for the agents, and the guide says why.

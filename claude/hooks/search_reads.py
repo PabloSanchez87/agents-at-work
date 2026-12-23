@@ -10,7 +10,7 @@ find -exec, xargs, cat *, grep without -r, other search programs, folders known 
 inside WSL started from Windows, .git, node_modules and .venv unless they are the folder asked for, and a secret name with
 a code extension.
 Also here: credentials asked for through cmd, PowerShell or WSL (`cmd //c gh auth token`), or with the program's path."""
-import errno, fnmatch, os, re, stat, subprocess, time
+import errno, itertools, os, re, stat, subprocess, time
 
 import publish_gate as pg
 
@@ -352,7 +352,7 @@ def is_code(p):
 def by_rules(name, rules):
     """grep's --include and --exclude: the last one that matches wins; with none, what the first one is not."""
     for include, p in reversed(rules):
-        if matches(name, [p]) if include else fnmatch.fnmatchcase(name, p):
+        if matches(name, [p]) if include else pg.shell_match(name, p, sure=True):
             return include
     return not rules or not rules[0][0]
 
@@ -367,17 +367,17 @@ def without_stars(p):
 
 
 def named(name, patterns):
-    return any(fnmatch.fnmatchcase(name, p) for p in patterns)
+    return any(pg.shell_match(name, p, sure=True) for p in patterns)
 
 
 def matches(path, patterns):
     """Does the file (its path from the root, with /) match one of them? None or empty: there is no filter."""
     if not patterns:
         return True
-    path, name = path.lower(), path.rsplit("/", 1)[-1].lower()
-    for p in (x.lower() for one in patterns for x in alternatives(one)):
-        if p in ("*.*", "*") or "{" in p or fnmatch.fnmatchcase(name, p.rsplit("/", 1)[-1]) and (
-                "/" not in p or any(fnmatch.fnmatchcase(path, "*" + x.lstrip("/*")) for x in without_stars(p))):
+    name = path.rsplit("/", 1)[-1]
+    for p in (x for one in patterns for x in alternatives(one)):
+        if p in ("*.*", "*") or "{" in p or pg.shell_match(name, p.rsplit("/", 1)[-1]) and (
+                "/" not in p or any(pg.shell_match(path, "*" + x.lstrip("/*")) for x in without_stars(p))):
             return True
     return False
 
@@ -446,7 +446,7 @@ class Walk:
         for p in filter(None, parts):
             found = [os.path.join(d, e.name) for d in found for e in self.list(d)
                      if (not e.name.startswith(".") or p.startswith(".")) and
-                     any(fnmatch.fnmatch(e.name, x) for x in alternatives(p))]
+                     any(pg.shell_match(e.name, x, fold=os.name == "nt") for x in alternatives(p))]
         return found
 
     def under(self, root, s, only):
@@ -564,13 +564,20 @@ def found(cmd, cwd, looks_secret):
     walk, big = Walk(looks_secret), None
     # quoted, the braces of --exclude-dir='{a,b}' are not opened: they leave nothing out
     cmd = re.sub(r"--exclude(?:-dir)?(?:=|\s+)(['\"])[^'\"]*\1|(['\"])--exclude(?:-dir)?=[^'\"]*\2", lambda m: m.group(0).replace("{", "\x01"), cmd)
-    for w, here, fed in commands(cmd, cwd):
+    odd, looked = pg.quoted_brackets(cmd), set()
+    first = ((True, *x) for x in commands(cmd, cwd))        # one by one: a hit ends it
+    second = ((False, *x) for x in commands(odd, cwd)) if odd != cmd else ()
+    for new, w, here, fed in itertools.chain(first, second):
         s = parse(w, fed)
         if s is None or here is None and not any(os.path.isabs(r) or r[:1] in "~$" for r in s.roots):
             continue
         if pg.base(w[0]) == "git":
             dir_c = pg.git_sub(w)[2]
             here = folder(dir_c, here) if dir_c else here
+        search = here, repr(vars(s))
+        if not new and search in looked:
+            continue
+        looked.add(search)
         hit = reads(s, here, walk)
         if hit is TOO_BIG:
             big = hit
