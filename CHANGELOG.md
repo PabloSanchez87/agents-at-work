@@ -3,6 +3,10 @@
 What changes for who uses my-herdr, by version. `my-update` shows the sections between your version and the one it goes to. One
 section for each version, the newest first, with its tag as the title: `## v1.2.3`.
 
+## v0.2.2
+
+- The publish gate reads a command in quotes, as in `bash -c '…'`, with its words joined as the shell joins them.
+
 ## v0.2.1
 
 - The guards read a wildcard with brackets as the shell does, also with Python 3.9.
