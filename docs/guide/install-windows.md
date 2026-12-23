@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File scripts\link.ps1 --dry-run
 This writes nothing, and it does not need administrator rights. `-ExecutionPolicy Bypass` is only for this one run. It shows the whole list:
 
 - **Herdr's folder**, `%USERPROFILE%\.config\herdr-app`: our panels, layout, themes, shortcuts and settings.
-- **Claude Code's folder**, `%USERPROFILE%\.claude`: hooks, rules that keep Claude Code from opening files with passwords, the status line, our skills, and a marked block in your `CLAUDE.md`. They work in all your projects, not only inside Herdr.
+- **Claude Code's folder**, `%USERPROFILE%\.claude`: hooks, rules that keep Claude Code from opening files with passwords and from running [a few commands](modules/guards.md#commands-that-agents-cannot-run), the status line, our skills, and a marked block in your `CLAUDE.md`. They work in all your projects, not only inside Herdr.
 - **Your commands**, `%USERPROFILE%\.local\bin`: each command twice, one for Git Bash and one that ends in `.cmd` for PowerShell.
 - **This copy of the project**: two git settings, so that `git pull` puts your changes on top.
 
@@ -127,7 +127,7 @@ py -3 -I scripts\claude_account.py guarded $env:USERPROFILE\.claude
 echo $LASTEXITCODE
 ```
 
-The first guard really stops something. This gives it a made-up call, as Claude Code does, and the answer must have `"permissionDecision": "deny"`:
+The first guard really stops something. This gives it a made-up call, as Claude Code does, and the answer must have `"permissionDecision": "deny"`. If your Windows uses UTF-8 for everything, it says `"ask"` here, because PowerShell puts an invisible mark before the text. Claude Code does not, so go on to the next check:
 
 ```powershell
 echo '{"tool_name": "Read", "tool_input": {"file_path": ".env"}}' | py -3 -I claude\hooks\secrets_guard.py

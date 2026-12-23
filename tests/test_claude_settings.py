@@ -63,6 +63,21 @@ class Hooks(unittest.TestCase):
     def commands(self, cur, event):
         return [h["command"] for g in cur["hooks"][event] for h in g["hooks"]]
 
+    def test_the_preview_names_the_commands_that_are_turned_off(self):
+        with open(os.path.join(REPO, "claude", "settings.my-herdr.json"), encoding="utf-8") as f:
+            rules = json.load(f)["permissions"]["deny"]
+        with tempfile.TemporaryDirectory() as home:
+            out = self.run_merge(home).stdout
+            line = next(x for x in out.splitlines() if "turned off for agents" in x)
+            names = [x.strip() for x in line.split(":", 1)[1].split(",")]
+            self.assertEqual(self.run_merge(home).stdout.strip(), "")       # they are there: nothing to say
+        self.assertIn("gh repo create", names)
+        self.assertIn(f"{len(rules) - len(names)} of the deny rules: files", out)
+        with open(os.path.join(REPO, "docs", "guide", "modules", "guards.md"), encoding="utf-8") as f:
+            guide = f.read()
+        for name in names:                                                  # and the guide says why
+            self.assertIn("The PowerShell tool" if name == "PowerShell" else f"`{name}`", guide)
+
     def test_replaces_old_path_and_old_python_without_piling_up(self):
         with tempfile.TemporaryDirectory() as home:
             foreign = {"matcher": "Bash", "hooks": [{"type": "command", "command": "/usr/bin/my-own-hook"}]}

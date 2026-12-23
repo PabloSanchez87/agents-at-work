@@ -407,9 +407,10 @@ class TestRun(unittest.TestCase):
         if not NATIVE:
             self.skipTest("Git for native Windows")
         git = os.path.dirname(os.path.dirname(shutil.which("git")))
-        git = os.path.dirname(git) if os.path.basename(git).lower().startswith("mingw") else git
+        git = os.path.dirname(git) if os.path.basename(git).lower().startswith(("mingw", "ucrt")) else git
         _winapi.CreateJunction(git, os.path.join(self.tmp, "Another Git"))
-        for folder in ("cmd", "mingw64\\bin"):
+        inside = next(x for x in ("ucrt64", "mingw64") if os.path.isfile(os.path.join(git, x, "bin", "git.exe")))      # ucrt64 since Git 2.56
+        for folder in ("cmd", inside + "\\bin"):
             path = os.pathsep.join([os.path.join(self.tmp, "Another Git", folder), os.path.dirname(sys.executable), os.path.join(os.environ["SystemRoot"], "System32")])
             code, out = self.ps(windows_shells()[0], f"$env:Path = '{quoted(path)}'; $env:CLAUDE_CODE_GIT_BASH_PATH = ''; $env:ProgramFiles = 'C:\\none'; "
                                 "& '$REPO\\scripts\\link.ps1' --dry-run")

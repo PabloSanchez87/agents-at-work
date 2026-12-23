@@ -46,6 +46,12 @@ export function sizeOf(description, head = "") {
   return box?.length === 4 && box[2] > 0 && box[3] > 0 ? { width: Math.round(box[2]), height: Math.round(box[3]) } : null;
 }
 
+// my-herdr: only what GitHub keeps is fetched by itself.
+export const onGitHub = (url) => /^https:\/\/(github\.com|([a-z0-9-]+\.)+githubusercontent\.com)\//i.test(url);
+
+// my-herdr: the site a click opens. What the picture is called is written by its author, and may name another.
+export const siteOf = (url) => /^https?:\/\/(?:[^\/?#]*@)?([^\/?#]*)/i.exec(url)?.[1] ?? url;
+
 const known = new Map(); // key → "loading" | "missing" | { path, file, width?, height? }
 const nameOf = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
@@ -53,8 +59,8 @@ async function fetchTo(url, file) {
   // Private attachments need the gh token: it goes only to github.com, on stdin (printf is a shell
   // builtin, so never on a command line), and curl drops it on GitHub's redirect to its storage host.
   const get = /^https:\/\/github\.com\//.test(url)
-    ? 'printf "Authorization: token %s\\n" "$(gh auth token)" | curl -fsSL --max-time 30 -H @- -o "$1" "$2"'
-    : 'curl -fsSL --max-time 30 -o "$1" "$2"';
+    ? 'printf "Authorization: token %s\\n" "$(gh auth token)" | curl -gfsSL --proto-redir =https --max-filesize 20000000 --max-time 30 -H @- -o "$1" "$2"'
+    : 'curl -gfsSL --proto-redir =https --max-filesize 20000000 --max-time 30 -o "$1" "$2"';
   const r = await exec("sh", ["-c", `${get} || { rm -f "$1"; exit 1; }`, "sh", file, url]).catch(() => null);
   return r?.code === 0;
 }
@@ -68,6 +74,7 @@ async function measure(file) {
 // The file for `url` once it's on disk, "missing", or null while it loads. The first call starts the
 // download and also returns `pending`, a promise that settles when it's done (to redraw then).
 export function want(url, { dir = "images", key = url, sized = true } = {}) {
+  if (!onGitHub(url)) return { got: "elsewhere" }; // my-herdr: nothing is asked of another site until the person clicks
   const got = known.get(key);
   if (got !== undefined) return { got: got === "loading" ? null : got };
   known.set(key, "loading");

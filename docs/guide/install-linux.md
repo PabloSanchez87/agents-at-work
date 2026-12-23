@@ -77,7 +77,7 @@ From here on, every command runs in that folder.
 This writes nothing. It shows the whole list:
 
 - **Herdr's folder**, `~/.config/herdr-app`: links to our panels, layout, themes and shortcuts, and a copy of the settings.
-- **Claude Code's folder**, `~/.claude`: hooks, rules that keep Claude Code from opening files with passwords, the status line, our skills, and a marked block in your `CLAUDE.md`. They work in all your projects, not only inside Herdr. What you already had there stays, with a copy in `.bak` files.
+- **Claude Code's folder**, `~/.claude`: hooks, rules that keep Claude Code from opening files with passwords and from running [a few commands](modules/guards.md#commands-that-agents-cannot-run), the status line, our skills, and a marked block in your `CLAUDE.md`. They work in all your projects, not only inside Herdr. What you already had there stays, with a copy in `.bak` files.
 - **Your commands**, `~/.local/bin`: the commands of the modules that are on.
 - **This copy of the project**: two git settings, so that `git pull` puts your changes on top.
 

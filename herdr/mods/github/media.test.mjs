@@ -3,7 +3,7 @@ import assert from "assert";
 import { readFileSync } from "fs";
 // media.js imports herdr for downloads; split and sizeOf don't need it.
 const src = readFileSync(new URL("./media.js", import.meta.url), "utf8").replace(/^import .*$/gm, "");
-const { split, sizeOf } = await import(`data:text/javascript,${encodeURIComponent(src)}`);
+const { split, sizeOf, onGitHub, siteOf, want } = await import(`data:text/javascript,${encodeURIComponent(src)}`);
 
 assert.deepEqual(split(""), [], "empty body");
 assert.deepEqual(split("just text"), [{ text: "just text" }], "no picture");
@@ -17,6 +17,18 @@ assert.equal(split("~~~\n```\n![no](https://x.io/c.png)\n~~~\n![yes](https://x.i
 assert.equal(split("![rel](./local.png)").length, 1, "relative image stays text");
 assert.equal(split("a ![1](https://x.io/1.png) b ![2](https://x.io/2.png) c").filter((p) => p.image).length, 2, "two pictures on one line");
 assert.deepEqual(split("é ![漢字 🎉](https://x.io/e.png)")[1].alt, "漢字 🎉", "unicode alt");
+
+// my-herdr: only GitHub's own addresses are fetched without a click.
+for (const url of ["https://github.com/user-attachments/assets/1", "https://user-images.githubusercontent.com/1/a.png", "https://avatars.githubusercontent.com/u/1?v=4"])
+  assert.equal(onGitHub(url), true, url);
+for (const url of ["http://github.com/a.png", "https://x.io/a.png", "http://127.0.0.1:8080/", "https://github.com.x.io/a.png", "https://github.com@x.invalid/a.png",
+  "https://x.io/https://github.com/a.png", "https://githubusercontent.com.x.io/a", "https://xgithubusercontent.com/a", "https://github.com:8443/a"]) {
+  assert.equal(onGitHub(url), false, url);
+  assert.deepEqual(want(url), { got: "elsewhere" }, "not fetched: " + url);
+}
+
+assert.deepEqual(["https://i.x.io/a.png", "https://github.com@x.invalid/a", "http://127.0.0.1:8080", "https://x.io?github.com/a"].map(siteOf),
+  ["i.x.io", "x.invalid", "127.0.0.1:8080", "x.io"], "the site that opens");
 
 // Real `file -b` output for each format (file 5.46).
 assert.deepEqual(sizeOf("PNG image data, 800 x 600, 1-bit colormap, non-interlaced"), { width: 800, height: 600 }, "png");

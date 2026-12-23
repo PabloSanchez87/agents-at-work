@@ -250,7 +250,7 @@ OK = [
     ("Bash", {"command": "git -C /p commit --message=\"fix .env\""}),
     ("Bash", {"command": "ls ~/.ssh"}), ("Bash", {"command": "ls -la ~/.ssh/"}), ("Bash", {"command": "ls /home/u/.ssh"}),
     # naming a secret in a TEXT position does not read it (hc send: only to a
-    # live agent, so those rows are in Issue263, with a fake hc ls)
+    # live agent, so those rows are in ReportsToALiveAgent, with a fake hc ls)
     ("Bash", {"command": "grep -rn \"license.key\" tests/"}), ("Bash", {"command": "rg -n 'id_rsa' docs/"}),
     ("Bash", {"command": "grep -rn -e \"server.key\" src/"}), ("Bash", {"command": "jq '.a.license.key' package.json"}),
     ("Bash", {"command": "echo \"reminder: the .env is not pushed\""}), ("Bash", {"command": "printf '%s\\n' 'use .env.example' > notes.txt"}),
@@ -426,7 +426,7 @@ def run_main(cmd, terminals=TERMINALS, calls=None):
     return json.loads(text)["hookSpecificOutput"]["permissionDecision"] if text else None
 
 
-class Issue257(unittest.TestCase):
+class ReportsThatNameSecretFiles(unittest.TestCase):
     def assertDecisions(self, cmds, want):
         for c in cmds:
             with self.subTest(c=c):
@@ -550,7 +550,7 @@ def load_base_guard():
     return mod, ""
 
 
-class Issue263(unittest.TestCase):
+class ReportsToALiveAgent(unittest.TestCase):
     def assertDecisions(self, cmds, want, terminals=TERMINALS):
         for c in cmds:
             with self.subTest(c=c):
@@ -630,7 +630,7 @@ class Issue263(unittest.TestCase):
 
 
 @posix_only("the fake hc is a sh script; native Windows runs only an hc.exe from PATH")
-class Issue257EndToEnd(unittest.TestCase):
+class ReportsThatNameSecretFilesEndToEnd(unittest.TestCase):
     def test_the_hook_asks_hc_on_the_path(self):
         d = tempfile.mkdtemp()
         self.addCleanup(rmtree, d)

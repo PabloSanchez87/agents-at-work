@@ -413,7 +413,11 @@ class HardLinks(Windows):
             subprocess.run(["icacls", self.source(), *args], capture_output=True, timeout=60, stdin=subprocess.DEVNULL, check=True)
         rule("/deny", "*S-1-1-0:(WA)")
         self.addCleanup(rule, "/remove:d", "*S-1-1-0")
-        self.assertRaises(PermissionError, os.link, self.source(), self.path("x"))
+        try:
+            os.link(self.source(), self.path("x"))
+            self.skipTest("Windows lets this user do it all the same: an administrator")
+        except PermissionError:
+            pass
         self.assertEqual([len(self.install(self.add)) for _ in range(3)], [1, 0, 0])
         self.assertEqual(self.text(self.app), "layout of one")
 
